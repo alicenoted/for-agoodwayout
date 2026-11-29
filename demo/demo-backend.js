@@ -161,7 +161,7 @@
         if (a.flop_warned_at || a.event_date > limit) return;
         a.flop_warned_at = new Date().toISOString(); warned++;
         const days = Math.round((new Date(a.event_date) - new Date(today)) / 86400000);
-        const line = `▸ ${when(a)} ${a.title}\n　${list.length}／${a.threshold} 人，還差 ${a.threshold - list.length} 人（還有 ${days} 天）`;
+        const line = `▸ ${when(a)} ${a.title}\n　${list.length}／${a.threshold} 人，還差 ${a.threshold - list.length} 人（${days === 0 ? '今天' : days === 1 ? '明天' : `還有 ${days} 天`}）`;
         flopLines.push(line);
         return;
       }
@@ -173,8 +173,8 @@
     if (!flopLines.length && !payBlocks.length) return { flopWarned: 0, unpaid: 0, sent: false };
     const [, m, d] = today.split('-').map(Number);
     const parts = [`☀️【出走社每日提醒】${m}/${d}`];
-    if (flopLines.length) parts.push(`⚠️ 即將流標（${flopLines.length} 場）\n${flopLines.join('\n')}\n要流標請到後台打開那場按「流標」，會通知接龍的人；想再等等就不用動作。`);
-    if (payBlocks.length) parts.push(`💰 待付款（共 ${unpaid} 人）\n${payBlocks.join('\n')}\n收到款項後，請到後台名單勾「已付款」。`);
+    if (flopLines.length) parts.push(`⚠️ 即將流標（${flopLines.length} 場）\n\n${flopLines.join('\n\n')}\n\n要流標請到後台打開那場按「流標」，會通知接龍的人；想再等等就不用動作。`);
+    if (payBlocks.length) parts.push(`💰 待付款（共 ${unpaid} 人）\n\n${payBlocks.join('\n\n')}\n\n收到款項後，請到後台名單勾「已付款」。`);
     parts.push(`${LIFF_URL}?page=events`);
     pushLine(db, adminIds(db), parts.join('\n\n'));
     return { flopWarned: warned, unpaid, sent: true };

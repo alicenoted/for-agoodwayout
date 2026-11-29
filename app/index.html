@@ -327,7 +327,10 @@
   .prop-list .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .prop-list .t{font-weight:700;flex:1;min-width:160px}
   .reject-note{background:#f7e3df;color:#7a2e24;border-radius:10px;padding:8px 10px;font-size:13px}
-  .ev-filters{position:static;padding-top:0}
+  .ev-filters{position:static;padding-top:0;align-items:center}
+  .ended-toggle{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none;font-size:13px;color:var(--muted);white-space:nowrap;cursor:pointer;padding:0 4px}
+  .ended-toggle input{width:16px;height:16px;accent-color:var(--brand)}
+  .adm-ended td{background:#eef1f3;color:var(--muted)}
   .proto-note{font-size:12px;color:var(--muted);text-align:center;padding:0 0 28px}
   .proto-note button{border:0;background:none;color:var(--brand);text-decoration:underline;font-size:12px}
 </style>
@@ -494,7 +497,7 @@ const todayKey = `${TODAY.getFullYear()}-${pad(TODAY.getMonth()+1)}-${pad(TODAY.
 
 let state = { events: [], myProposals: [], me: null, mine: new Set(), idToken: null, members: [] };
 let ui = { mode:'member', cat:'all', ym:[TODAY.getFullYear(), TODAY.getMonth()], day:null, atab:'events', mfilter:'all', efilter:'all' };
-let prefs = { hideHowto:false, view:'list' };   // view：活動顯示方式，預設列表
+let prefs = { hideHowto:false, view:'list', showEnded:false };   // showEnded：後台活動管理是否列出已結束的活動   // view：活動顯示方式，預設列表
 try{ prefs = { ...prefs, ...JSON.parse(localStorage.getItem('gwo-prefs') || '{}') }; }catch(e){}
 function savePrefs(){ try{ localStorage.setItem('gwo-prefs', JSON.stringify(prefs)); }catch(e){} }
 
@@ -1021,16 +1024,20 @@ async function saveAbout(btn){
 
 const REVIEW_LABEL = { pending:'待審核', rejected:'已退回' };
 function renderEvents(){
-  const n = (st)=>state.events.filter(e=>e.status===st).length;
-  const filters = [['all','全部',state.events.length],['open','上架中',n('open')],['pending','待審核',n('pending')],['rejected','已退回',n('rejected')],['cancelled','已流標',n('cancelled')]];
+  // 預設不列出已結束的活動（日期已過），勾「顯示已結束的活動」才列出
+  const endedN = state.events.filter(e=>e.date < todayKey).length;
+  const base = prefs.showEnded ? state.events : state.events.filter(e=>e.date >= todayKey);
+  const n = (st)=>base.filter(e=>e.status===st).length;
+  const filters = [['all','全部',base.length],['open','上架中',n('open')],['pending','待審核',n('pending')],['rejected','已退回',n('rejected')],['cancelled','已流標',n('cancelled')]];
   $('#eventFilters').innerHTML = filters.map(([k,label,c])=>`<button class="tab ${ui.efilter===k?'on':''}" data-efilter="${k}">${label} ${k==='pending' && c ? `<span class="count-badge">${c}</span>` : `<span class="n">${c}</span>`}</button>`).join('');
-  const rows = state.events.filter(e=>ui.efilter==='all' || e.status===ui.efilter).sort((a,b)=>a.date.localeCompare(b.date));
+  $('#eventFilters').insertAdjacentHTML('beforeend', `<label class="ended-toggle"><input type="checkbox" data-showended ${prefs.showEnded ? 'checked' : ''}>顯示已結束的活動（${endedN} 場）</label>`);
+  const rows = base.filter(e=>ui.efilter==='all' || e.status===ui.efilter).sort((a,b)=>a.date.localeCompare(b.date));
   const emptyText = { all:'還沒有活動，按右上角「新增活動」', open:'還沒有活動，按右上角「新增活動」', pending:'目前沒有待審核的自揪申請 🎉', rejected:'沒有退回的申請', cancelled:'沒有流標的活動' }[ui.efilter];
   $('#adminRows').innerHTML = rows.length ? rows.map(ev=>{
     const i=info(ev), c=CATS[ev.cat];
     const review = ev.status === 'pending' || ev.status === 'rejected';
     const who = ev.proposer ? `<div class="sub">申請人：${esc(ev.proposer)}${ev.submittedAt ? `・${fmtTime(ev.submittedAt)}` : ''}</div>` : '';
-    return `<tr>
+    return `<tr${ev.date < todayKey ? ' class="adm-ended"' : ''}>
       <td>${fmtDate(ev.date)}<div class="sub">${esc(ev.time)}</div></td>
       <td><div class="t">${ev.images.length ? '🖼 ' : ''}${esc(ev.title)}</div><div class="sub">${money(ev.price)}・${esc(ev.host)}</div>${review ? who : ''}</td>
       <td><span class="chip" style="background:${c.color}">${c.name}</span></td>
@@ -1042,7 +1049,7 @@ function renderEvents(){
            <button class="btn ghost sm" data-edit="${ev.id}">編輯</button>
            <button class="btn ghost sm" data-copy="${ev.id}" title="用這場的內容建立新活動">複製</button>`}
       </div></td></tr>`;
-  }).join('') : `<tr><td colspan="6" class="sub" style="text-align:center;padding:30px">${emptyText}</td></tr>`;
+  }).join('') : `<tr><td colspan="6" class="sub" style="text-align:center;padding:30px">${!prefs.showEnded && endedN ? '這裡沒有還沒結束的活動；勾右上角「顯示已結束的活動」可以看已結束的' : emptyText}</td></tr>`;
 }
 
 /* ---------- 刪除、流標（會用 LINE 通知接龍的人） ---------- */
@@ -1446,7 +1453,7 @@ function closeModal(force){
 
 /* ---------- 事件 ---------- */
 document.addEventListener('click', async e=>{
-  const t = e.target.closest('[data-openext],[data-dodel],[data-flop],[data-doflop],[data-efilter],[data-review],[data-decide],[data-propose],[data-withdraw],[data-sendprop],[data-imgadd],[data-imgrm],[data-doexport],[data-paid],[data-copy],[data-adddate],[data-view],[data-mfilter],[data-mset],[data-madmin],[data-recheck],[data-day],[data-dayclear],[data-mode],[data-cat],[data-open],[data-close],[data-overlay],[data-join],[data-roster],[data-rm],[data-edit],[data-save],[data-del],[data-editnick],[data-savenick]');
+  const t = e.target.closest('[data-showended],[data-openext],[data-dodel],[data-flop],[data-doflop],[data-efilter],[data-review],[data-decide],[data-propose],[data-withdraw],[data-sendprop],[data-imgadd],[data-imgrm],[data-doexport],[data-paid],[data-copy],[data-adddate],[data-view],[data-mfilter],[data-mset],[data-madmin],[data-recheck],[data-day],[data-dayclear],[data-mode],[data-cat],[data-open],[data-close],[data-overlay],[data-join],[data-roster],[data-rm],[data-edit],[data-save],[data-del],[data-editnick],[data-savenick]');
   if(!t) return;
   const d = t.dataset;
   if(d.overlay!==undefined && e.target!==t) return;
@@ -1515,6 +1522,7 @@ document.addEventListener('click', async e=>{
   }
   else if(d.edit) openEdit(d.edit);
   else if(d.save!==undefined) saveEvent(d.save, t);
+  else if(d.showended!==undefined){ prefs.showEnded = t.checked; savePrefs(); renderEvents(); }
   else if(d.openext){ openExternal(d.openext); closeModal(); }
   else if(d.del) openDelete(d.del);
   else if(d.dodel) doDelete(d.dodel, t);

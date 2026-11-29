@@ -400,7 +400,7 @@ async function runDaily() {
         .eq("id", a.id).is("flop_warned_at", null).select("id").maybeSingle();
       if (!locked) continue;
       const days = Math.round((Date.parse(a.event_date) - Date.parse(today)) / 86400_000);
-      const line = `▸ ${fmtWhen(a)} ${a.title}\n　${list.length}／${a.threshold} 人，還差 ${a.threshold - list.length} 人（還有 ${days} 天）`;
+      const line = `▸ ${fmtWhen(a)} ${a.title}\n　${list.length}／${a.threshold} 人，還差 ${a.threshold - list.length} 人（${days === 0 ? "今天" : days === 1 ? "明天" : `還有 ${days} 天`}）`;
       flopLines.push(line);
       out.flopWarned++;
       continue;
@@ -416,18 +416,18 @@ async function runDaily() {
   const fit = (blocks: string[], room: number) => {
     let body = "";
     for (const [i, b] of blocks.entries()) {
-      if ((body + b).length > room) return body + `\n…還有 ${blocks.length - i} 場，請到後台查看`;
-      body += (body ? "\n" : "") + b;
+      if ((body + b).length > room) return body + `\n\n…還有 ${blocks.length - i} 場，請到後台查看`;
+      body += (body ? "\n\n" : "") + b;   // 每個活動之間空一行
     }
     return body;
   };
   const [, m, d] = today.split("-").map(Number);
   const parts = [`☀️【出走社每日提醒】${m}/${d}`];
   if (flopLines.length) {
-    parts.push(`⚠️ 即將流標（${flopLines.length} 場）\n${fit(flopLines, 1500)}\n要流標請到後台打開那場按「流標」，會通知接龍的人；想再等等就不用動作。`);
+    parts.push(`⚠️ 即將流標（${flopLines.length} 場）\n\n${fit(flopLines, 1500)}\n\n要流標請到後台打開那場按「流標」，會通知接龍的人；想再等等就不用動作。`);
   }
   if (payBlocks.length) {
-    parts.push(`💰 待付款（共 ${out.unpaid} 人）\n${fit(payBlocks, 2500)}\n收到款項後，請到後台名單勾「已付款」。`);
+    parts.push(`💰 待付款（共 ${out.unpaid} 人）\n\n${fit(payBlocks, 2500)}\n\n收到款項後，請到後台名單勾「已付款」。`);
   }
   parts.push(`${LIFF_URL}?page=events`);
   await pushLine(await adminLineIds(), parts.join("\n\n"));
