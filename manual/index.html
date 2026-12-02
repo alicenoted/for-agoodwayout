@@ -25,6 +25,8 @@ a{color:var(--brand)}
 .mark{width:38px;height:38px;border-radius:11px;background:#fff;color:#18364b;display:grid;place-items:center;font-weight:700;font-size:18px;flex:none}
 .brand b{display:block;font-size:17px;line-height:1.3}
 .brand small{display:block;font-size:13px;color:#9fb6c4}
+.back{display:block;color:#dfe9ef;font-size:15px;font-weight:700;text-decoration:none;border:1px solid #3a5569;border-radius:10px;padding:8px 12px;margin-bottom:10px}
+.back:hover{background:#22445b}
 .find{width:100%;font:inherit;font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid #3a5569;background:#22445b;color:#fff;margin-bottom:10px}
 .find::placeholder{color:#9fb6c4}
 .grp{margin-top:18px}
@@ -135,6 +137,7 @@ td:first-child{white-space:normal}
 <div class="layout">
 <aside class="side" id="side" aria-label="章節目錄">
   <a class="brand" href="#intro"><span class="mark">出</span><span><b>出走社接龍網站</b><small>操作手冊・2026 年 12 月版</small></span></a>
+  <a class="back" id="backSite" href="https://liff.line.me/2012620335-Hk2HkkYY">‹ 回到接龍網站</a>
   <input class="find" id="find" type="search" placeholder="搜尋章節，例如：候補" aria-label="搜尋章節">
   <nav id="nav">
     <div class="grp"><h3><i style="background:#fff"></i>開始使用</h3>
@@ -208,6 +211,7 @@ td:first-child{white-space:normal}
       <tr><td>體驗模式・管理員頁</td><td class="url"><a href="https://alicenoted.github.io/for-agoodwayout/demo/admin/">…/demo/admin/</a>　假資料、不需 LINE</td><td>練習、教學</td></tr>
     </tbody>
   </table></div>
+  <p>這份手冊的網址是 <a class="url" href="https://alicenoted.github.io/for-agoodwayout/manual/">https://alicenoted.github.io/for-agoodwayout/manual/</a>。網站頁尾、「第一次參加？」說明框和後台側邊欄都有「操作手冊」連結。</p>
   <p>後台每個頁面都有自己的網址尾巴，可以加書籤：<kbd>#events</kbd> 活動管理、<kbd>#members</kbd> 人員清單、<kbd>#content</kbd> 關於出走社；社員的「關於出走社」是 <kbd>#about</kbd>。重新整理不會跳走，上一頁可以退回。</p>
 </section>
 
@@ -613,6 +617,11 @@ td:first-child{white-space:normal}
   btn.addEventListener('click', ()=>setOpen(!side.classList.contains('open')));
   side.addEventListener('click', (e)=>{ if(e.target.closest('a')) setOpen(false); });
   document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') setOpen(false); });
+
+  // 從接龍網站點進來的，「回到接龍網站」直接回上一頁（在 LINE 裡不用重新登入）
+  const back = document.getElementById('backSite');
+  const ref = document.referrer;
+  if(ref && ref.startsWith(location.origin) && !ref.includes('/manual/')) back.addEventListener('click', (e)=>{ e.preventDefault(); history.back(); });
 
   // 目前閱讀的章節
   const mark = (id)=>links.forEach(a=>a.classList.toggle('on', a.getAttribute('href') === '#' + id));
