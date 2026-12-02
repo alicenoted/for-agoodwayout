@@ -10,6 +10,7 @@
 |---|---|
 | 分享到 LINE 社群（在 LINE 裡打開會自動登入） | https://liff.line.me/2012620335-Hk2HkkYY |
 | 網站本身（一般瀏覽器、管理員用電腦操作） | https://alicenoted.github.io/for-agoodwayout/app/ |
+| 操作手冊（社員篇、管理員篇，附截圖） | https://alicenoted.github.io/for-agoodwayout/manual/ |
 | 介面原型（不需登入，資料只存在自己的瀏覽器） | https://alicenoted.github.io/for-agoodwayout/prototype/stage1_v2.html |
 | 體驗模式・社員頁（假資料，不需 LINE） | https://alicenoted.github.io/for-agoodwayout/demo/member/ |
 | 體驗模式・管理員頁（假資料，不需 LINE） | https://alicenoted.github.io/for-agoodwayout/demo/admin/ |
@@ -67,6 +68,7 @@ LINE（LIFF 自動登入）
 | `supabase/migrations/` | 資料表與權限設定 |
 | `supabase/functions/api/` | 後端 API |
 | `demo/` | 體驗模式：`member/`、`admin/` 兩頁＋假後端 `demo-backend.js`（由 `tools/build_demo.py` 從 `app/` 產生） |
+| `manual/` | 操作手冊（單一 HTML＋`img/` 截圖）。網站頁尾、「第一次參加？」說明框、後台側邊欄都有連結 |
 | `prototype/` | 介面原型 |
 | `docs/DEVELOPMENT.md` | 開發紀錄：決定、設定值、API、進度（**接手前請先讀**） |
 

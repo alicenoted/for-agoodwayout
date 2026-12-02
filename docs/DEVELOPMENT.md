@@ -74,6 +74,7 @@
 | `supabase/functions/api/` | 後端 API：驗證 LINE 身分後處理暱稱、接龍、管理員操作 |
 | `prototype/` | 介面原型（純前端、資料存瀏覽器）。`stage1_v2.html` 是目前定稿的版面（左側日曆） |
 | `demo/` | 體驗模式。平常不同步（2026-11-25 管理員要求只改正式網站）；新功能要先預覽時才重新產生，2026-11-27 更新到含自揪審核、圖片、LINE 通知、下載 Excel 的版本。LINE 通知改成頁面上方「📩 LINE 通知」的模擬收件匣（「寄給我」／「所有人收到的」）；圖片存在瀏覽器 localStorage（縮成長邊 1000px，約可放十幾張）。`demo-backend.js` 是假後端（規則對照 `supabase/functions/api`）；`member/`、`admin/` 兩頁由 `tools/build_demo.py` 從 `app/index.html` 產生，**不要直接改**，改 `app/` 後重新產生 |
+| `manual/` | 操作手冊（2026-12-02）。`index.html` 一個檔案，側邊欄分「開始使用／社員篇／管理員篇／通知與附錄」23 章；截圖在 `img/`，用體驗模式（假資料）以 Playwright 拍的。網站的頁尾、「第一次參加？」說明框、後台側邊欄連到 `../manual/`（`tools/build_demo.py` 會把體驗模式的路徑改成 `../../manual/`）。**功能有改時記得一起改手冊** |
 | `docs/diagrams/` | 說明用的圖（體驗模式結構與流程） |
 | `supabase/migrations/` | 資料表定義 |
 | `docs/` | 本文件 |
@@ -121,6 +122,7 @@
 - [x] 人員清單匯出從 CSV 改成下載 Excel（和活動管理統一）
 - [x] **2026-11-28 部署到正式版**：套用 migration `proposals_images_notify`、`notify_matrix`、`daily_cron`；Edge Function `api` 版本 11；網頁合併到 `claude/dazzling-bell-q1quxi`（GitHub Pages）。部署後用 pg_net 打 API 確認錯誤密碼與未登入都正確被擋
 - [ ] 實機測試：自揪申請／審核、圖片上傳（iPhone、Android、LINE 內建瀏覽器）、LINE 通知、下載 Excel
+- [x] 操作手冊 `manual/`（2026-12-02），網站頁尾、說明框、後台側邊欄加上連結
 - [ ] 研究藍星的規定（上面都做完後再討論）
 - [ ] 從 LINE 社群對話紀錄新增活動（提案中，見下方）
 - [ ] 每日匯出到 Google 試算表
