@@ -1,0 +1,655 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>出走社接龍操作手冊</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* VOICE everyday：給社員與管理員看的說明書，清楚、親切
+   IDEA 網站本身的「接龍進度條＋開班門檻線」，手冊沿用網站的深藍、青綠與金色
+   PICTURE 首屏一條放大的接龍進度條：接龍中 → 門檻成團 → 滿團 → 候補
+   COLOUR 底 #f6f8f7、字 #18364b、主色 #2f6f7e、金 #a67c35、自揪綠 #4f8250
+   TYPE Noto Sans TC 700 標題 + Noto Sans TC 400 內文
+   LAYOUT 桌機：左側固定目錄（分四大類），右側章節；手機：頂部列＋目錄抽屜 */
+:root{color-scheme:light dark;--bg:light-dark(#f6f8f7,#0f1a22);--surface:light-dark(#ffffff,#16242e);--ink:light-dark(#18364b,#e4edf2);--ink2:light-dark(#3d5a6d,#b5c7d2);--muted:light-dark(#607789,#8ea4b3);--line:light-dark(#dde5e9,#27394a);--brand:light-dark(#2f6f7e,#6fb4c3);--gold:light-dark(#a67c35,#d6ae68);--green:light-dark(#4f8250,#8cc48d);--red:light-dark(#c0634d,#e79581);--tint:light-dark(#eaf3f4,#1b313b);--gtint:light-dark(#fbf3e4,#2c2618);--side:light-dark(#18364b,#0b141b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--brand)}
+.layout{display:grid;grid-template-columns:288px minmax(0,1fr)}
+.side{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--side);color:#dfe9ef;padding:24px 18px 40px;padding-left:max(18px,env(safe-area-inset-left,0px))}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;margin-bottom:18px}
+.mark{width:38px;height:38px;border-radius:11px;background:#fff;color:#18364b;display:grid;place-items:center;font-weight:700;font-size:18px;flex:none}
+.brand b{display:block;font-size:17px;line-height:1.3}
+.brand small{display:block;font-size:13px;color:#9fb6c4}
+.find{width:100%;font:inherit;font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid #3a5569;background:#22445b;color:#fff;margin-bottom:10px}
+.find::placeholder{color:#9fb6c4}
+.grp{margin-top:18px}
+.grp h3{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#9fb6c4;margin:0 0 6px 8px}
+.grp h3 i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.grp a{display:flex;gap:8px;padding:6px 10px;border-radius:9px;color:#dfe9ef;text-decoration:none;font-size:15px;line-height:1.45}
+.grp a span{color:#7f9aab;font-variant-numeric:tabular-nums;width:1.6em;flex:none}
+.grp a:hover{background:#22445b}
+.grp a.on{background:#fff;color:#18364b;font-weight:700}
+.grp a.on span{color:var(--gold)}
+.nohit{font-size:14px;color:#9fb6c4;margin:12px 8px}
+.top{display:none}
+main{padding:0 max(5vw,16px,env(safe-area-inset-right,0px)) 80px max(4vw,16px)}
+.wrap{max-width:1080px}
+.hero{padding:48px 0 36px;border-bottom:1px solid var(--line)}
+.kicker{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.pill{font-size:13px;font-weight:700;border-radius:999px;padding:3px 12px;background:var(--tint);color:var(--brand)}
+.pill.g{background:var(--gtint);color:var(--gold)}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.15;letter-spacing:-.01em;margin:0 0 12px}
+.lede{font-size:18px;color:var(--ink2);max-width:42em;margin:0 0 28px}
+.track{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:24px clamp(16px,3vw,32px) 20px}
+.track h2{font-size:17px;margin:0 0 16px;border:0;padding:0}
+.cells{display:grid;grid-template-columns:repeat(8,minmax(0,1fr)) 14px repeat(2,minmax(0,1fr));gap:6px;position:relative}
+.cell{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:clamp(12px,1.6vw,17px)}
+.cell.a{background:var(--brand)}
+.cell.b{background:var(--green)}
+.cell.w{background:transparent;border:2px dashed var(--gold);color:var(--gold)}
+.gapc{grid-column:9}
+.bar{grid-column:1/-1;height:10px;border-radius:99px;background:linear-gradient(90deg,var(--brand) 0 36.5%,var(--green) 36.5% 77%,transparent 77%),var(--line);position:relative;margin-top:6px}
+.tick{position:absolute;left:calc(36.5% - 1px);top:-14px;bottom:-14px;width:3px;background:var(--ink);border-radius:2px}
+.zones{display:grid;grid-template-columns:36.5fr 40.5fr 23fr;gap:10px;margin-top:18px}
+.zones div{border-top:3px solid var(--brand);padding-top:8px;font-size:14px;color:var(--ink2);line-height:1.55}
+.zones div:nth-child(2){border-color:var(--green)}
+.zones div:nth-child(3){border-color:var(--gold)}
+.zones b{display:block;color:var(--ink);font-size:16px}
+.ticklab{font-size:13px;font-weight:700;color:var(--ink);margin:4px 0 0 calc(36.5% - 3em)}
+.ch{padding:44px 0 8px;border-bottom:1px solid var(--line)}
+.ch>.tag{font-size:13px;font-weight:700;color:var(--brand)}
+.ch.adm>.tag{color:var(--gold)}
+h2{font-size:clamp(26px,3vw,32px);line-height:1.3;margin:4px 0 10px}
+h4{font-size:18px;margin:26px 0 8px}
+.ch>p.lead{font-size:17px;color:var(--ink2);max-width:46em;margin:0 0 18px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:28px 36px;align-items:start;margin:18px 0 26px}
+.pair.two{grid-template-columns:minmax(0,1fr) 250px 250px}
+.pair.wide{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+ol.steps{list-style:none;counter-reset:s;padding:0;margin:0}
+ol.steps>li{counter-increment:s;position:relative;padding:0 0 16px 46px}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:1px;width:30px;height:30px;border-radius:50%;background:var(--brand);color:#fff;font-weight:700;font-size:15px;display:grid;place-items:center}
+.adm ol.steps>li::before{background:var(--gold)}
+ol.steps b{color:var(--ink)}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line);background:#fff;cursor:zoom-in;box-shadow:0 1px 3px rgba(20,40,60,.08)}
+figcaption{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.5}
+.full{margin:18px 0 26px}
+.note{display:flex;gap:12px;border-radius:14px;padding:14px 16px;margin:14px 0;background:var(--tint);font-size:15px;line-height:1.65}
+.note.warn{background:var(--gtint)}
+.note>b:first-child{flex:none;color:var(--brand)}
+.note.warn>b:first-child{color:var(--gold)}
+.scroll{overflow-x:auto;margin:12px 0 22px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.6}
+th{font-size:13px;color:var(--muted);font-weight:700;background:color-mix(in srgb,var(--surface) 60%,var(--bg))}
+tr:last-child td{border-bottom:0}
+td:first-child{white-space:nowrap;font-weight:700}
+.badge{display:inline-block;font-size:13px;font-weight:700;border-radius:999px;padding:1px 10px;white-space:nowrap}
+.b-open{background:#e7f0f3;color:#2f6f7e}
+.b-go{background:#e5f1e4;color:#3f6e40}
+.b-full{background:#fbf0dc;color:#8a6420}
+.b-closed{background:#eceff1;color:#607789}
+.b-rev{background:#ece8f6;color:#5b4f8a}
+.b-rej{background:#fbe7e3;color:#a2483a}
+kbd{font:inherit;font-size:14px;font-weight:700;border:1px solid var(--line);border-bottom-width:2px;border-radius:7px;padding:0 7px;background:var(--surface);white-space:nowrap}
+.url{overflow-wrap:anywhere;font-size:14px}
+details{border:1px solid var(--line);border-radius:12px;background:var(--surface);margin:10px 0;padding:0 16px}
+summary{cursor:pointer;font-weight:700;padding:12px 0;list-style-position:outside}
+details p{margin:0 0 14px;color:var(--ink2)}
+.foot{padding-top:30px;font-size:14px;color:var(--muted)}
+dialog{border:0;padding:0;background:transparent;max-width:96vw;max-height:94vh}
+dialog::backdrop{background:rgba(10,20,30,.78)}
+dialog img{display:block;max-width:96vw;max-height:90vh;width:auto;border-radius:12px;background:#fff}
+dialog button{position:fixed;top:max(14px,env(safe-area-inset-top,0px));right:16px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#18364b;font-size:24px;cursor:pointer}
+@media(max-width:1100px){.pair.two{grid-template-columns:minmax(0,1fr) 230px}.pair.two figure:last-child{grid-column:2}.pair.wide{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){
+.layout{grid-template-columns:minmax(0,1fr)}
+.top{display:flex;position:sticky;top:0;z-index:20;align-items:center;gap:10px;background:var(--side);color:#fff;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));padding-top:calc(10px + env(safe-area-inset-top,0px))}
+.top .mark{width:32px;height:32px;font-size:15px}
+.top b{flex:1;font-size:16px}
+.top button{font:inherit;font-size:15px;font-weight:700;border:0;border-radius:10px;padding:8px 14px;background:#fff;color:#18364b;min-height:40px}
+.side{position:fixed;z-index:30;inset:0 auto 0 0;width:min(320px,86vw);transform:translateX(-102%);transition:transform .22s;padding-top:calc(20px + env(safe-area-inset-top,0px))}
+.side.open{transform:none;box-shadow:0 0 0 100vmax rgba(10,20,30,.5)}
+main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.hero{padding-top:28px}
+}
+@media(max-width:680px){
+.pair,.pair.two{grid-template-columns:minmax(0,1fr)}
+.pair figure,.pair.two figure:last-child{grid-column:auto;max-width:300px}
+.zones{grid-template-columns:minmax(0,1fr)}
+.ticklab{margin-left:0}
+table{font-size:14px}
+th,td{padding:8px 10px}
+td:first-child{white-space:normal}
+}
+@media(prefers-reduced-motion:reduce){.side{transition:none}}
+</style>
+
+<div class="top"><span class="mark">出</span><b>出走社接龍操作手冊</b><button id="menuBtn" aria-expanded="false" aria-controls="side">目錄</button></div>
+
+<div class="layout">
+<aside class="side" id="side" aria-label="章節目錄">
+  <a class="brand" href="#intro"><span class="mark">出</span><span><b>出走社接龍網站</b><small>操作手冊・2026 年 12 月版</small></span></a>
+  <input class="find" id="find" type="search" placeholder="搜尋章節，例如：候補" aria-label="搜尋章節">
+  <nav id="nav">
+    <div class="grp"><h3><i style="background:#fff"></i>開始使用</h3>
+      <a href="#intro" data-k="介紹 流程 門檻"><span>1</span>這個網站能做什麼</a>
+      <a href="#links" data-k="網址 連結 入口 LIFF"><span>2</span>網址與入口</a>
+      <a href="#login" data-k="登入 LINE 暱稱 審核 許可"><span>3</span>第一次登入</a>
+    </div>
+    <div class="grp"><h3><i style="background:#6fb4c3"></i>社員篇</h3>
+      <a href="#browse" data-k="月曆 日曆 類別 列表 卡片 總覽"><span>4</span>瀏覽活動</a>
+      <a href="#join" data-k="接龍 +1 報名 備註"><span>5</span>+1 接龍</a>
+      <a href="#pay" data-k="成團 付款 預約 匯款"><span>6</span>成團與付款</a>
+      <a href="#waitlist" data-k="候補 方案 滿團 遞補"><span>7</span>方案與候補</a>
+      <a href="#cancel" data-k="取消 退出 退款"><span>8</span>取消接龍</a>
+      <a href="#propose" data-k="自揪 申請 退回 撤回 圖片"><span>9</span>社員自揪</a>
+      <a href="#about" data-k="關於出走社 規範 暱稱 修改"><span>10</span>關於出走社與暱稱</a>
+    </div>
+    <div class="grp"><h3><i style="background:#d6ae68"></i>管理員篇</h3>
+      <a href="#admin" data-k="後台 切換 管理員 手機"><span>11</span>進入後台</a>
+      <a href="#members" data-k="人員 審核 停用 管理員 社員"><span>12</span>人員審核與清單</a>
+      <a href="#events" data-k="活動管理 篩選 已結束"><span>13</span>活動管理總覽</a>
+      <a href="#edit" data-k="新增 編輯 複製 多個日期 圖片 方案"><span>14</span>新增、編輯、複製活動</a>
+      <a href="#review" data-k="自揪 審核 通過 退回 建議"><span>15</span>審核社員自揪</a>
+      <a href="#roster" data-k="名單 已付款 移除 對帳"><span>16</span>名單與付款</a>
+      <a href="#flop" data-k="流標 刪除 取消 退款"><span>17</span>流標與刪除</a>
+      <a href="#export" data-k="Excel 下載 匯出"><span>18</span>下載 Excel</a>
+      <a href="#content" data-k="關於出走社 編輯 內容"><span>19</span>編輯「關於出走社」</a>
+    </div>
+    <div class="grp"><h3><i style="background:#8cc48d"></i>通知與附錄</h3>
+      <a href="#notify" data-k="LINE 通知 每日提醒 好友 官方帳號"><span>20</span>LINE 通知</a>
+      <a href="#status" data-k="狀態 標籤 意思"><span>21</span>狀態對照表</a>
+      <a href="#faq" data-k="問題 FAQ 疑難"><span>22</span>常見問題</a>
+      <a href="#demo" data-k="體驗 練習 假資料 demo"><span>23</span>體驗模式練習</a>
+    </div>
+    <p class="nohit" id="nohit" hidden>找不到符合的章節</p>
+  </nav>
+</aside>
+
+<main><div class="wrap">
+
+<section class="hero" id="intro">
+  <div class="kicker"><span class="pill">社員篇</span><span class="pill g">管理員篇</span><span class="pill">內測期間（約 10 人）</span></div>
+  <h1>出走社活動接龍網站<br>操作手冊</h1>
+  <p class="lede">在 LINE 裡打開網站，就能看到本月活動、誰已經報名，喜歡就 +1 接龍。人數到了開班門檻就成團，再去預約付款。這份手冊依角色分成社員篇和管理員篇，用目錄可以直接跳到想看的章節。</p>
+  <div class="track">
+    <h2>一場活動的接龍過程（例：名額 8 人、4 人成團、候補 2 位）</h2>
+    <div class="cells" aria-hidden="true">
+      <div class="cell a">小</div><div class="cell a">芋</div><div class="cell a">Y</div><div class="cell a">M</div>
+      <div class="cell b">阿</div><div class="cell b">6</div><div class="cell b">7</div><div class="cell b">8</div>
+      <div class="gapc"></div><div class="cell w">候1</div><div class="cell w">候2</div>
+      <div class="bar"><span class="tick"></span></div>
+    </div>
+    <div class="ticklab">▲ 開班門檻（第 4 人）</div>
+    <div class="zones">
+      <div><b>接龍中</b>先 +1 不用付錢，名單上只顯示暱稱。</div>
+      <div><b>已成團</b>到門檻活動確定舉行，接龍的人收到 LINE 通知，去預約付款。</div>
+      <div><b>滿團 → 候補</b>正取滿了可排候補，有人取消就依序遞補。</div>
+    </div>
+  </div>
+</section>
+
+<section class="ch" id="links">
+  <div class="tag">開始使用</div>
+  <h2>網址與入口</h2>
+  <p class="lead">社員一律從 LINE 社群的連結進入；管理員要下載 Excel 或用電腦操作時，用一般瀏覽器打開網站。</p>
+  <div class="scroll"><table>
+    <thead><tr><th>用途</th><th>網址</th><th>誰用</th></tr></thead>
+    <tbody>
+      <tr><td>LINE 社群分享用</td><td class="url"><a href="https://liff.line.me/2012620335-Hk2HkkYY">https://liff.line.me/2012620335-Hk2HkkYY</a><br>在 LINE 裡點開會自動登入</td><td>社員、管理員</td></tr>
+      <tr><td>一般瀏覽器</td><td class="url"><a href="https://alicenoted.github.io/for-agoodwayout/app/">https://alicenoted.github.io/for-agoodwayout/app/</a><br>電腦或 Safari／Chrome，第一次需用 LINE 帳號登入</td><td>管理員為主</td></tr>
+      <tr><td>體驗模式・社員頁</td><td class="url"><a href="https://alicenoted.github.io/for-agoodwayout/demo/member/">…/demo/member/</a>　假資料、不需 LINE</td><td>練習、教學</td></tr>
+      <tr><td>體驗模式・管理員頁</td><td class="url"><a href="https://alicenoted.github.io/for-agoodwayout/demo/admin/">…/demo/admin/</a>　假資料、不需 LINE</td><td>練習、教學</td></tr>
+    </tbody>
+  </table></div>
+  <p>後台每個頁面都有自己的網址尾巴，可以加書籤：<kbd>#events</kbd> 活動管理、<kbd>#members</kbd> 人員清單、<kbd>#content</kbd> 關於出走社；社員的「關於出走社」是 <kbd>#about</kbd>。重新整理不會跳走，上一頁可以退回。</p>
+</section>
+
+<section class="ch" id="login">
+  <div class="tag">開始使用</div>
+  <h2>第一次登入：許可 → 設定暱稱 → 等待審核</h2>
+  <p class="lead">網站用 LINE 確認是你本人，只取得 LINE 名稱與內部識別碼，不會公開；名單上只顯示你設定的社群暱稱。</p>
+  <div class="pair two">
+    <ol class="steps">
+      <li><b>在 LINE 社群點活動連結。</b>網站會在 LINE 裡打開。</li>
+      <li><b>第一次會看到 LINE 的授權畫面，按「許可」。</b>按「取消」就無法使用接龍；之後再打開會自動登入。</li>
+      <li><b>填入社群暱稱，按「開始使用」。</b>請填和 LINE 社群裡<b>相同的暱稱</b>，管理員才能對照是你本人。暱稱 1～12 個字，不能和別人重複。</li>
+      <li><b>看到「審核中，請稍候」。</b>管理員通過後，頁面會自動進入活動總覽（每 30 秒檢查一次），也可以按「重新檢查」。暱稱填錯可以按「修改暱稱」。</li>
+    </ol>
+    <figure><img src="img/m-line-2.jpg" alt="LINE 授權畫面，列出個人檔案資訊與用戶識別碼兩項權限，下方有許可按鈕" loading="lazy"><figcaption>步驟 2：LINE 授權畫面（只有第一次）</figcaption></figure>
+    <figure><img src="img/m-nickname.jpg" alt="歡迎來到出走社視窗，輸入社群暱稱 Momo，右下角開始使用按鈕" loading="lazy"><figcaption>步驟 3：設定社群暱稱</figcaption></figure>
+  </div>
+  <div class="pair">
+    <div>
+      <div class="note"><b>提示</b><div>帳號有三種狀態：<span class="badge b-rev">待審核</span> 看不到任何活動；<span class="badge b-go">已通過</span> 可以使用全部功能；<span class="badge b-closed">已停用</span> 會看到「帳號已停用」，有疑問請在 LINE 社群私訊管理員。</div></div>
+      <div class="note warn"><b>注意</b><div>內測期間 LINE 登入只開放給管理員加入的測試者。如果按連結後無法登入，請先私訊管理員。</div></div>
+    </div>
+    <figure><img src="img/m-pending.jpg" alt="審核中請稍候畫面，有重新檢查與修改暱稱兩個按鈕" loading="lazy"><figcaption>步驟 4：等待管理員審核</figcaption></figure>
+  </div>
+</section>
+
+<section class="ch" id="browse">
+  <div class="tag">社員篇</div>
+  <h2>瀏覽活動：月曆、類別、列表與卡片</h2>
+  <p class="lead">活動總覽依月份連續列出所有活動。每一列都有接龍進度條，進度條上的直線就是開班門檻。</p>
+  <div class="pair two">
+    <ol class="steps">
+      <li><b>第一次參加？</b>頁面上方有「三步驟」說明（挑活動、+1 接龍、成團後付款），看過可以按 × 收起。</li>
+      <li><b>用月曆挑日期。</b>有圓點的日期有活動，點一下只看當天；用 ‹ › 換月份。</li>
+      <li><b>用類別篩選。</b>出走社主辦、出走社嚴選、社員自揪、社交活動，旁邊的數字是當月場數。</li>
+      <li><b>切換「列表／卡片」。</b>列表適合快速比較；卡片會顯示活動封面照片和已報名的人。網站會記住你的選擇。</li>
+      <li><b>點任何一場活動</b>，就會打開活動詳情。名單每 30 秒自動更新。</li>
+    </ol>
+    <figure><img src="img/m-home.jpg" alt="手機版活動總覽：標題本月一起出走、三步驟說明、月曆" loading="lazy"><figcaption>手機版：上方是三步驟說明與月曆</figcaption></figure>
+    <figure><img src="img/m-cards.jpg" alt="卡片模式，顯示活動封面、價格、狀態與進度條" loading="lazy"><figcaption>卡片模式：有封面照片與報名者頭像</figcaption></figure>
+  </div>
+  <figure class="full"><img src="img/m-desktop.jpg" alt="電腦版活動總覽：左側月曆與活動類別，右側活動列表" loading="lazy"><figcaption>電腦版：左側欄是月曆與活動類別，右側是活動列表（日期、活動、類別、接龍進度、狀態）</figcaption></figure>
+</section>
+
+<section class="ch" id="join">
+  <div class="tag">社員篇</div>
+  <h2>+1 接龍：不用先付錢，名單只顯示暱稱</h2>
+  <p class="lead">接龍代表「我確定可以參加」。成團前不用付錢，但成團後要完成預約付款才算保留名額。</p>
+  <div class="pair">
+    <ol class="steps">
+      <li><b>打開活動詳情。</b>上方是日期、地點、費用、帶領老師或揪團人；照片可以左右滑動，點一下看大圖。</li>
+      <li><b>看接龍名單。</b>會顯示目前人數、幾人成團、空位；你自己的名字會標示「（我）」。</li>
+      <li><b>捲到「+1 加入接龍」。</b>有方案的活動要先「選擇方案」；可以留「給管理員的備註」（100 字內，只有管理員看得到），例如會晚到。</li>
+      <li><b>勾選確認說明</b>「接龍不等於完成報名，成團後需完成預約付款才算保留名額」。</li>
+      <li><b>按右下角「+1 接龍」。</b>成功會跳出「接龍成功！」；如果你剛好是第幾位讓活動成團，會看到「🎉 你是成團的關鍵一票！」。</li>
+    </ol>
+    <figure><img src="img/m-detail.jpg" alt="活動詳情：活動資訊、照片、接龍名單、接龍說明、活動介紹、接龍表單與 +1 接龍按鈕" loading="lazy"><figcaption>活動詳情：由上到下是資訊、照片、名單、說明、接龍表單</figcaption></figure>
+  </div>
+</section>
+
+<section class="ch" id="pay">
+  <div class="tag">社員篇</div>
+  <h2>成團與付款：最遲活動前 7 天完成</h2>
+  <p class="lead">接龍人數到達開班門檻就成團。正取的人會收到 LINE 通知，活動頁也會出現付款按鈕。</p>
+  <div class="pair">
+    <ol class="steps">
+      <li><b>收到「成團通知」。</b>LINE 訊息裡附有預約付款連結（需加出走社官方帳號好友才收得到）。</li>
+      <li><b>或打開活動頁</b>，會看到綠色的「已成團！請完成預約付款」，按「前往預約付款 ↗」。</li>
+      <li><b>在預約系統完成付款。</b>在 LINE 裡點付款連結時，會改用手機的瀏覽器（Safari／Chrome）開啟，付款比較順利。</li>
+      <li><b>最遲在活動前 7 天完成</b>，否則名額會釋出。</li>
+    </ol>
+    <figure><img src="img/m-joined.jpg" alt="已接龍後的活動頁：名單中出現 Momo（我），綠色已成團請完成預約付款提示與前往預約付款按鈕" loading="lazy"><figcaption>成團後的活動頁：出現「前往預約付款」</figcaption></figure>
+  </div>
+  <div class="note"><b>提示</b><div>有些活動沒有設定預約付款連結，這時成團後會顯示「管理員會在 LINE 社群通知大家付款方式」，請留意社群訊息。成團之後才接龍的人，也會收到付款通知。</div></div>
+</section>
+
+<section class="ch" id="waitlist">
+  <div class="tag">社員篇</div>
+  <h2>方案與候補：滿團後還能排隊</h2>
+  <p class="lead">正取名額滿了，如果活動有開放候補，按鈕會變成「加入候補」。有人取消時，候補會依序遞補。</p>
+  <div class="pair two">
+    <ol class="steps">
+      <li><b>選擇方案。</b>例如「單堂體驗」或「三堂套組」，名單上會在暱稱旁顯示你選的方案。</li>
+      <li><b>看狀態。</b>顯示「滿團・可候補 N 位」代表還能排候補；「滿團・候補已滿」就無法再接龍。</li>
+      <li><b>按「加入候補」。</b>成功後活動頁會寫「你在候補第 N 位」，列表上也會標「⏳ 你在候補」。</li>
+      <li><b>遞補成功</b>時會收到 LINE 付款通知，再去預約付款。</li>
+    </ol>
+    <figure><img src="img/m-waitlist.jpg" alt="已滿團活動，加入候補表單含選擇方案下拉選單" loading="lazy"><figcaption>滿團後的表單：選方案、加入候補</figcaption></figure>
+    <figure><img src="img/m-waiting.jpg" alt="候補名單出現 Momo，提示你在候補第 1 位" loading="lazy"><figcaption>排進候補後：顯示候補順位</figcaption></figure>
+  </div>
+</section>
+
+<section class="ch" id="cancel">
+  <div class="tag">社員篇</div>
+  <h2>取消接龍：請私訊管理員</h2>
+  <p class="lead">為了讓名單穩定，社員不能自己按取消。臨時不能參加，請在 LINE 社群私訊管理員。</p>
+  <ol class="steps">
+    <li><b>私訊管理員</b>，說明要取消哪一場活動。</li>
+    <li><b>管理員從名單移除你。</b>如果你是正取，候補第 1 位會自動遞補並收到通知。</li>
+    <li><b>如果已經付款</b>，管理員會另外和你聯繫退款。</li>
+  </ol>
+  <div class="note warn"><b>規範</b><div>接龍就是承諾，成團後請準時付款。活動被宣告流標或取消時，所有接龍的人都會收到 LINE 通知。</div></div>
+</section>
+
+<section class="ch" id="propose">
+  <div class="tag">社員篇</div>
+  <h2>社員自揪：自己發起活動</h2>
+  <p class="lead">想揪大家一起爬山、看電影、玩桌遊？填寫自揪申請，管理員審核通過後就會出現在活動列表。</p>
+  <div class="pair">
+    <ol class="steps">
+      <li><b>按活動總覽上方的「＋ 我要自揪」。</b></li>
+      <li><b>填寫內容：</b>揪團人（顯示名稱）、活動名稱、日期（不能選過去的日期）、時間、地點、每人費用（0＝免費）、價格說明（例如 AA 制）、名額上限、開班門檻、候補人數、方案選項（選填）。</li>
+      <li><b>寫活動介紹：</b>活動內容、集合方式、要帶什麼、<b>怎麼付款</b>。自揪活動不能填預約付款連結，付款方式請寫在介紹裡。</li>
+      <li><b>加活動圖片（選填）：</b>最多 3 張，第一張是封面，會自動縮小。</li>
+      <li><b>按「送出申請」。</b>類別固定為「社員自揪」。同時最多 5 筆待審核。</li>
+    </ol>
+    <figure><img src="img/m-propose-filled.jpg" alt="我要自揪表單，填好桌遊之夜的各欄位" loading="lazy"><figcaption>自揪申請表單</figcaption></figure>
+  </div>
+  <h4>查看審核結果：「我的自揪」</h4>
+  <div class="pair">
+    <div>
+      <p>按活動總覽上方的「我的自揪」，可以看到每筆申請的狀態：</p>
+      <ul>
+        <li><span class="badge b-rev">審核中</span>：可以按「修改」或「撤回」。</li>
+        <li><span class="badge b-rej">已退回</span>：會顯示管理員的更改建議，照建議按「修改後重新送出」，或「撤回」（撤回會刪除，無法復原）。</li>
+        <li><span class="badge b-go">已上架</span>：按「查看」打開活動頁。</li>
+      </ul>
+      <p>審核結果也會用出走社官方帳號的 LINE 通知你（需先加好友）。成團時，揪團人一樣會收到通知。</p>
+      <div class="note warn"><b>隱私</b><div>活動圖片放在公開空間，拿到網址的人不用登入就看得到。<b>請不要上傳含個資的圖片</b>（身分證、電話、地址、別人的臉等）。</div></div>
+    </div>
+    <figure><img src="img/m-myprops.jpg" alt="我的自揪視窗，一筆已退回的申請顯示管理員的更改建議，下方有修改後重新送出與撤回按鈕" loading="lazy"><figcaption>被退回的申請：顯示更改建議</figcaption></figure>
+  </div>
+</section>
+
+<section class="ch" id="about">
+  <div class="tag">社員篇</div>
+  <h2>關於出走社與修改暱稱</h2>
+  <p class="lead">頁面上方的「關於出走社」有社群介紹、社群規範、預約方式與聯繫管道。</p>
+  <div class="pair">
+    <ol class="steps">
+      <li><b>看社群資訊：</b>點右上角「關於出走社」，按「‹ 回到活動」回到總覽。內文的網址會用手機瀏覽器開啟。</li>
+      <li><b>修改暱稱：</b>點右上角自己的暱稱，輸入新暱稱後按「儲存」。暱稱要和 LINE 社群一致，方便大家認出你。</li>
+    </ol>
+    <figure><img src="img/m-about.jpg" alt="關於出走社頁面，有社群規範段落" loading="lazy"><figcaption>關於出走社（內容由管理員編輯）</figcaption></figure>
+  </div>
+</section>
+
+<section class="ch adm" id="admin">
+  <div class="tag">管理員篇</div>
+  <h2>進入後台：右上角切換「社員／管理員」</h2>
+  <p class="lead">管理員帳號登入後，右上角會多一個「社員｜管理員」切換。社員畫面和一般社員看到的一樣，方便確認活動呈現。</p>
+  <figure class="full"><img src="img/a-events.jpg" alt="管理員後台活動管理頁面，左側欄有活動管理、人員清單、關於出走社，右上角有社員與管理員切換" loading="lazy"><figcaption>後台左側欄：活動管理（紅色數字＝待審核的自揪）、人員清單（數字＝待審核的新社員）、關於出走社</figcaption></figure>
+  <div class="pair">
+    <div>
+      <ol class="steps">
+        <li><b>按右上角「管理員」</b>進入後台，預設是「活動管理」。</li>
+        <li><b>用左側欄切換頁面。</b>側邊欄的數字提醒你有幾筆待處理。</li>
+        <li><b>按「社員」</b>回到社員畫面。</li>
+      </ol>
+      <div class="note"><b>手機</b><div>後台在手機、平板上會改成一筆一張卡片，按鈕放在卡片下方，可以直接在 LINE 裡操作。只有「下載 Excel」需要用瀏覽器（見第 18 章）。</div></div>
+    </div>
+    <figure><img src="img/a-events-phone.jpg" alt="手機版後台，活動以卡片呈現，每張卡片有名單、編輯、複製按鈕" loading="lazy"><figcaption>手機版後台：卡片式排版</figcaption></figure>
+  </div>
+</section>
+
+<section class="ch adm" id="members">
+  <div class="tag">管理員篇</div>
+  <h2>人員審核與清單</h2>
+  <p class="lead">新社員設定暱稱後是「待審核」，看不到任何內容。請對照 LINE 社群成員，確認是本人再通過。</p>
+  <figure class="full"><img src="img/a-members-pending.jpg" alt="人員清單的待審核分頁，Momo 一列有通過與拒絕按鈕" loading="lazy"><figcaption>「待審核」分頁：按「通過」或「拒絕」</figcaption></figure>
+  <div class="scroll"><table>
+    <thead><tr><th>目前狀態</th><th>可以做的事</th><th>結果</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge b-rev">待審核</span></td><td>通過／拒絕</td><td>通過後對方頁面自動進入活動總覽；拒絕＝停用</td></tr>
+      <tr><td><span class="badge b-go">已通過</span></td><td>設為管理員／取消管理員、停用</td><td>停用後對方看到「帳號已停用」</td></tr>
+      <tr><td><span class="badge b-closed">已停用</span></td><td>恢復</td><td>恢復為已通過</td></tr>
+    </tbody>
+  </table></div>
+  <p>表格欄位：社群暱稱、LINE 名稱（只有管理員看得到）、狀態、加入日期、接龍中場數。上方分頁可篩選全部／待審核／已通過／已停用；右上角「⬇ 下載 Excel」匯出人員清單。不能停用或取消自己的管理員身分。</p>
+</section>
+
+<section class="ch adm" id="events">
+  <div class="tag">管理員篇</div>
+  <h2>活動管理總覽</h2>
+  <p class="lead">所有活動依日期排列，一眼看到接龍進度與狀態。預設只列出還沒結束的活動。</p>
+  <ol class="steps">
+    <li><b>上方分頁篩選：</b>全部、上架中、待審核（紅色數字）、已退回、已流標。</li>
+    <li><b>勾「顯示已結束的活動」</b>才會列出日期已過的活動，網站會記住這個設定。</li>
+    <li><b>每一列的按鈕：</b>上架中的活動有「名單」「編輯」「複製」；待審核的自揪有「審核」，已退回的有「查看」。</li>
+    <li><b>右上角：</b>「＋ 新增活動」「⬇ 下載 Excel」。</li>
+  </ol>
+</section>
+
+<section class="ch adm" id="edit">
+  <div class="tag">管理員篇</div>
+  <h2>新增、編輯、複製活動</h2>
+  <p class="lead">同一門課要開好幾場時，新增時用「＋ 加一個日期」一次建立多場；下個月再開，用「複製」帶入原內容再改日期。</p>
+  <div class="pair wide">
+    <div>
+      <div class="scroll"><table>
+        <thead><tr><th>欄位</th><th>說明</th></tr></thead>
+        <tbody>
+          <tr><td>類別</td><td>出走社主辦／出走社嚴選／社員自揪／社交活動</td></tr>
+          <tr><td>帶領／揪團人</td><td>老師、講者或揪團人名稱</td></tr>
+          <tr><td>日期、時間</td><td>時間可自由填，例如 14:00–16:30</td></tr>
+          <tr><td>其他日期</td><td>只在新增時出現，同一份內容一次建立多場</td></tr>
+          <tr><td>價格、價格說明</td><td>0＝免費；說明如「含材料」</td></tr>
+          <tr><td>名額上限</td><td>正取人數</td></tr>
+          <tr><td>開班門檻</td><td>幾人成團，達到就發成團通知</td></tr>
+          <tr><td>候補人數</td><td>0＝不開放候補，最多 20</td></tr>
+          <tr><td>方案選項</td><td>一行一個；有填時社員接龍必選</td></tr>
+          <tr><td>預約付款連結</td><td>成團後顯示給接龍的人，也會放進 LINE 通知</td></tr>
+          <tr><td>活動介紹</td><td>內容、集合方式、注意事項</td></tr>
+          <tr><td>活動圖片</td><td>最多 3 張，第一張當封面，自動縮小；勿上傳含個資的圖片</td></tr>
+        </tbody>
+      </table></div>
+      <ol class="steps">
+        <li><b>新增：</b>按「＋ 新增活動」，填完按「儲存」，社員頁立刻看得到。</li>
+        <li><b>編輯：</b>在列表按「編輯」。編輯視窗左下角還有「刪除」與「流標」（第 17 章）。</li>
+        <li><b>複製：</b>按「複製」，會帶入原活動內容（含圖片），選新的日期後儲存。</li>
+      </ol>
+    </div>
+    <figure><img src="img/a-new.jpg" alt="新增活動表單，包含類別、帶領、名稱、日期、其他日期、地點、價格、名額、門檻、候補、方案、預約付款連結、介紹與圖片欄位" loading="lazy"><figcaption>新增活動表單（已按一次「＋ 加一個日期」）</figcaption></figure>
+  </div>
+</section>
+
+<section class="ch adm" id="review">
+  <div class="tag">管理員篇</div>
+  <h2>審核社員自揪：用「更改建議」溝通</h2>
+  <p class="lead">管理員不直接改申請內容。有問題就寫建議退回，由申請人修改後重新送出。</p>
+  <div class="pair wide">
+    <ol class="steps">
+      <li><b>收到 LINE「自揪申請待審核」</b>，或看到側邊欄「活動管理」的紅色數字。</li>
+      <li><b>到「活動管理 → 待審核」</b>，按該筆的「審核」。視窗會顯示申請人（含 LINE 名稱）、送出時間與完整內容。</li>
+      <li><b>要退回：</b>在「更改建議」寫清楚要改什麼，按「退回」。退回時建議必填。</li>
+      <li><b>要通過：</b>按「通過」並確認。活動會照申請內容立刻上架；有填建議的話會一起通知申請人，當作提醒。</li>
+      <li><b>申請人收到 LINE 審核結果。</b>退回的申請修改後會重新出現在「待審核」。</li>
+    </ol>
+    <figure><img src="img/a-review.jpg" alt="審核視窗，顯示申請人、日期、地點、費用、人數，下方填寫更改建議，有退回與通過按鈕" loading="lazy"><figcaption>審核視窗：填更改建議後退回或通過</figcaption></figure>
+  </div>
+  <div class="note"><b>提示</b><div>兩位管理員同時審核同一筆時，後按的人會看到「這筆已經被其他管理員審核過了」，不會重複處理。</div></div>
+</section>
+
+<section class="ch adm" id="roster">
+  <div class="tag">管理員篇</div>
+  <h2>名單與付款：勾「已付款」、處理取消</h2>
+  <p class="lead">在活動列表按「名單」，可以看到每個人的 LINE 名稱、方案、備註與接龍時間，用來對帳。</p>
+  <div class="pair wide">
+    <ol class="steps">
+      <li><b>對帳：</b>確認收到款項後，勾選該人的「已付款」。上方會統計「已付款 N/正取人數」。</li>
+      <li><b>有人要取消：</b>按該人的「移除」並確認。正取有人被移除時，候補第 1 位會自動遞補，並用 LINE 通知本人付款、通知管理員對帳。</li>
+      <li><b>看遞補：</b>從候補遞補上來的人，名字旁會標「遞補」。</li>
+      <li><b>預約付款連結</b>顯示在名單上方，方便核對。</li>
+    </ol>
+    <figure><img src="img/a-roster.jpg" alt="名單視窗，列出 4 位接龍者的 LINE 名稱、備註，以及已付款勾選框與移除按鈕" loading="lazy"><figcaption>名單：已付款勾選與移除</figcaption></figure>
+  </div>
+</section>
+
+<section class="ch adm" id="flop">
+  <div class="tag">管理員篇</div>
+  <h2>流標與刪除：都會通知接龍的人</h2>
+  <p class="lead">兩個按鈕都在「編輯」視窗左下角。沒成團想取消用「流標」，活動會保留；資料要整筆拿掉才用「刪除」。</p>
+  <div class="pair two">
+    <div>
+      <div class="scroll"><table>
+        <thead><tr><th></th><th>流標</th><th>刪除</th></tr></thead>
+        <tbody>
+          <tr><td>活動</td><td>保留，顯示「已流標」，不能再接龍</td><td>連同名單一起刪除，無法復原</td></tr>
+          <tr><td>原因</td><td>補充說明選填</td><td>還沒舉行且有人接龍時，取消原因必填</td></tr>
+          <tr><td>通知</td><td colspan="2">用 LINE 通知所有接龍的人（含候補）；已付款的人另外收到「管理員會聯繫退款」。視窗裡有通知預覽。</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note warn"><b>注意</b><div>已結束、已流標或沒有人接龍的活動，刪除時不會發通知。退款需要管理員自己聯繫處理。</div></div>
+    </div>
+    <figure><img src="img/a-flop.jpg" alt="宣告流標視窗，顯示目前人數與門檻、補充說明與 LINE 通知預覽" loading="lazy"><figcaption>宣告流標</figcaption></figure>
+    <figure><img src="img/a-delete.jpg" alt="刪除活動視窗，必填取消原因與 LINE 通知預覽" loading="lazy"><figcaption>刪除活動（需填原因）</figcaption></figure>
+  </div>
+</section>
+
+<section class="ch adm" id="export">
+  <div class="tag">管理員篇</div>
+  <h2>下載 Excel</h2>
+  <p class="lead">活動管理右上角的「⬇ 下載 Excel」會產生一個有兩個分頁的檔案：「活動總表」一場一列，「接龍名單」一人一列。</p>
+  <div class="pair wide">
+    <ol class="steps">
+      <li><b>選範圍：</b>「即將舉行」或「全部」（網站保留近 180 天起的活動，含已結束）。待審核、已退回的自揪不會匯出。</li>
+      <li><b>按「⬇ 下載」。</b>名單含 LINE 名稱、方案、備註、已付款、遞補時間。</li>
+      <li><b>在 LINE 裡沒辦法下載檔案：</b>會出現「用瀏覽器開啟後台」，按下後在 Safari／Chrome 再按一次下載即可（第一次需用 LINE 帳號登入）。</li>
+    </ol>
+    <figure><img src="img/a-export.jpg" alt="下載 Excel 視窗，可選即將舉行或全部，附個資提醒" loading="lazy"><figcaption>選擇匯出範圍</figcaption></figure>
+  </div>
+  <div class="note warn"><b>個資</b><div>檔案裡有社員的 LINE 名稱和備註，請只在自己的電腦使用，不要轉傳。</div></div>
+</section>
+
+<section class="ch adm" id="content">
+  <div class="tag">管理員篇</div>
+  <h2>編輯「關於出走社」</h2>
+  <p class="lead">後台側邊欄「關於出走社」可以編輯社員看到的介紹頁，只有通過審核的社員看得到。</p>
+  <div class="pair wide">
+    <div>
+      <div class="scroll"><table>
+        <thead><tr><th>寫法</th><th>效果</th></tr></thead>
+        <tbody>
+          <tr><td><kbd>## 社群規範</kbd></td><td>開頭兩個 # 加空格＝標題</td></tr>
+          <tr><td><kbd>- 接龍就是承諾</kbd></td><td>開頭 - 加空格＝項目符號</td></tr>
+          <tr><td>空一行</td><td>分段</td></tr>
+          <tr><td>網址</td><td>自動變成連結（社員點了會用瀏覽器開啟）</td></tr>
+        </tbody>
+      </table></div>
+      <p>編輯框下方有「預覽」，打字時即時更新；改完按「儲存」，社員頁面立刻看得到。最多 2 萬字。</p>
+    </div>
+    <figure><img src="img/a-content.jpg" alt="關於出走社編輯頁，上方格式說明，下方編輯框" loading="lazy"><figcaption>編輯與預覽</figcaption></figure>
+  </div>
+</section>
+
+<section class="ch" id="notify">
+  <div class="tag">通知與附錄</div>
+  <h2>LINE 通知：誰會收到什麼</h2>
+  <p class="lead">網站用出走社官方帳號（內測期間是「出走社測試」）傳訊息。<b>要先加官方帳號好友才收得到</b>，沒加好友不會有任何錯誤提示。</p>
+  <div class="pair">
+    <div class="scroll" style="margin-top:0"><table>
+      <thead><tr><th>什麼時候</th><th>誰收到</th></tr></thead>
+      <tbody>
+        <tr><td>活動成團</td><td>正取的人（附預約付款連結）、管理員；社員自揪另通知揪團人</td></tr>
+        <tr><td>成團後才接龍</td><td>本人（付款通知）</td></tr>
+        <tr><td>活動滿團</td><td>管理員</td></tr>
+        <tr><td>候補遞補</td><td>本人（付款通知）、管理員（對帳）</td></tr>
+        <tr><td>流標、刪除活動</td><td>所有接龍的人；已付款者另說明退款</td></tr>
+        <tr><td>新的自揪申請</td><td>管理員（含退回後重送）</td></tr>
+        <tr><td>自揪審核結果</td><td>申請人</td></tr>
+        <tr><td>每天 09:00</td><td>管理員「每日提醒」：⚠️ 即將流標（活動前 7 天未成團）＋ 💰 待付款（已成團、未勾已付款的正取）；兩項都沒有就不發</td></tr>
+      </tbody>
+    </table></div>
+    <figure><img src="img/m-inbox.jpg" alt="模擬的 LINE 通知：自揪申請退回與成團通知的訊息內容" loading="lazy"><figcaption>訊息範例（體驗模式的模擬收件匣）</figcaption></figure>
+  </div>
+  <p><b>不會通知的情況：</b>一般接龍（還沒成團）、排進候補（網頁上會顯示候補第幾位）、成團後人數掉到門檻以下又補上（成團通知每場只發一次）。</p>
+  <div class="note warn"><b>則數</b><div>成團通知是每位收件人算一則。官方帳號免費方案每月則數有限，超過就發不出去，社員變多後可能需要升級方案（以官方帳號後台的「方案」頁為準）。</div></div>
+</section>
+
+<section class="ch" id="status">
+  <div class="tag">通知與附錄</div>
+  <h2>狀態對照表</h2>
+  <p class="lead">活動列表和活動頁右上角的標籤，代表活動目前的進度。</p>
+  <div class="scroll"><table>
+    <thead><tr><th>標籤</th><th>意思</th><th>還能接龍嗎</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge b-open">接龍中・差 N 人成團</span></td><td>還沒到開班門檻</td><td>可以</td></tr>
+      <tr><td><span class="badge b-go">已成團・剩 N 位</span></td><td>到門檻，活動確定舉行；正取還有空位</td><td>可以，接龍後就要付款</td></tr>
+      <tr><td><span class="badge b-full">滿團・可候補 N 位</span></td><td>正取已滿，還能排候補</td><td>可以加入候補</td></tr>
+      <tr><td><span class="badge b-closed">滿團・候補已滿</span></td><td>正取和候補都滿（沒開候補的活動顯示「滿團」）</td><td>不行</td></tr>
+      <tr><td><span class="badge b-closed">已流標</span></td><td>沒達到門檻，活動取消</td><td>不行</td></tr>
+      <tr><td><span class="badge b-closed">已結束</span></td><td>活動日期已過</td><td>不行</td></tr>
+      <tr><td><span class="badge b-rev">待審核</span></td><td>社員自揪等待管理員審核（只有管理員和申請人看得到）</td><td>尚未上架</td></tr>
+      <tr><td><span class="badge b-rej">已退回</span></td><td>管理員給了更改建議，等申請人修改</td><td>尚未上架</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="ch" id="faq">
+  <div class="tag">通知與附錄</div>
+  <h2>常見問題</h2>
+  <h4>社員</h4>
+  <details><summary>一直顯示「審核中」怎麼辦？</summary><p>管理員還沒通過。頁面每 30 秒會自動檢查，也可以按「重新檢查」。請確認暱稱和 LINE 社群一致，等太久可以私訊管理員。</p></details>
+  <details><summary>暱稱顯示「已經有人用了」？</summary><p>暱稱不能和別人重複（不分大小寫），請換一個，例如加上數字或英文。暱稱 1～12 個字。</p></details>
+  <details><summary>接龍要先付錢嗎？</summary><p>不用。成團後再到預約系統付款，最遲在活動前 7 天完成，否則名額會釋出。</p></details>
+  <details><summary>接龍後可以自己取消嗎？</summary><p>不行，請在 LINE 社群私訊管理員，由管理員從名單移除。已付款的話管理員會聯繫退款。</p></details>
+  <details><summary>為什麼沒收到 LINE 通知？</summary><p>需要先加出走社官方帳號好友。一般接龍和排進候補本來就不會通知，可以直接打開活動頁看狀態。</p></details>
+  <details><summary>自揪的圖片傳不上去？</summary><p>每場最多 3 張。少數 Android 手機選 HEIC 格式的照片會讀不到，請改用 JPG 或 PNG。</p></details>
+  <details><summary>自揪申請送不出去？</summary><p>可能是日期選了過去的日子，或你已經有 5 筆待審核的申請。可以到「我的自揪」撤回不需要的申請。</p></details>
+  <h4>管理員</h4>
+  <details><summary>在 LINE 裡按「下載 Excel」沒反應？</summary><p>LINE 內建瀏覽器無法下載檔案。按「用瀏覽器開啟 ↗」改用 Safari／Chrome，再按一次下載。</p></details>
+  <details><summary>可以幫社員直接修改自揪內容嗎？</summary><p>不行。請寫「更改建議」退回，申請人修改後重新送審；或是通過時附上建議當作提醒。</p></details>
+  <details><summary>不小心按到刪除怎麼辦？</summary><p>刪除無法復原，名單也會一起刪除。沒成團想取消時，建議改用「流標」，活動會保留。</p></details>
+  <details><summary>網站很久沒用，打開很慢或出錯？</summary><p>內測期間使用免費資料庫，一週沒人使用會自動暫停，需要到 Supabase 後台喚醒。正式上線前會加上防暫停與備份。</p></details>
+  <details><summary>怎麼讓另一位夥伴成為管理員？</summary><p>請對方先登入並設定暱稱，到「人員清單」按「通過」，再按「設為管理員」。</p></details>
+</section>
+
+<section class="ch" id="demo">
+  <div class="tag">通知與附錄</div>
+  <h2>體驗模式：先用假資料練習</h2>
+  <p class="lead">體驗模式不需要 LINE、不會影響正式網站，資料只存在你這台電腦的瀏覽器裡，很適合教新管理員或先熟悉流程。這份手冊的截圖都來自體驗模式。</p>
+  <ol class="steps">
+    <li><b>打開社員頁</b> <span class="url">…/demo/member/</span>，會先看到模擬的 LINE 登入流程。</li>
+    <li><b>上方黃色橫條按「開啟管理員頁 ↗」</b>，同一台電腦的兩個視窗會即時同步：社員送出暱稱，管理員頁就能審核。</li>
+    <li><b>「📩 LINE 通知」</b>是模擬收件匣，可以看「寄給我」與「所有人收到的」訊息。</li>
+    <li><b>管理員頁的「⏰ 模擬每天早上 9:00」</b>會產生一則每日提醒。</li>
+    <li><b>「重來一次」</b>清空所有體驗資料，兩頁一起從頭開始。</li>
+  </ol>
+  <p class="foot">本手冊依 2026-12-02 的網站版本製作，內測期間功能可能調整。網站與手冊問題請聯繫出走社管理員。</p>
+</section>
+
+</div></main>
+</div>
+
+<dialog id="lb"><button id="lbClose" aria-label="關閉">×</button><img id="lbImg" alt=""></dialog>
+
+<script>
+{
+  const side = document.getElementById('side');
+  const btn = document.getElementById('menuBtn');
+  const links = [...document.querySelectorAll('#nav a')];
+  const setOpen = (v)=>{ side.classList.toggle('open', v); btn.setAttribute('aria-expanded', v ? 'true' : 'false'); };
+  btn.addEventListener('click', ()=>setOpen(!side.classList.contains('open')));
+  side.addEventListener('click', (e)=>{ if(e.target.closest('a')) setOpen(false); });
+  document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') setOpen(false); });
+
+  // 目前閱讀的章節
+  const mark = (id)=>links.forEach(a=>a.classList.toggle('on', a.getAttribute('href') === '#' + id));
+  const secs = links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  const spy = new IntersectionObserver((entries)=>{
+    const vis = entries.filter(e=>e.isIntersecting).sort((a,b)=>a.boundingClientRect.top - b.boundingClientRect.top);
+    if(vis.length) mark(vis[0].target.id);
+  }, { rootMargin:'-80px 0px -60% 0px' });
+  secs.forEach(s=>spy.observe(s));
+  mark((location.hash || '#intro').slice(1));
+
+  // 搜尋章節
+  const find = document.getElementById('find'), nohit = document.getElementById('nohit');
+  find.addEventListener('input', ()=>{
+    const q = find.value.trim().toLowerCase();
+    let hits = 0;
+    document.querySelectorAll('#nav .grp').forEach(g=>{
+      let n = 0;
+      g.querySelectorAll('a').forEach(a=>{
+        const sec = document.querySelector(a.getAttribute('href'));
+        const text = (a.textContent + ' ' + (a.dataset.k || '') + ' ' + (sec ? sec.textContent : '')).toLowerCase();
+        const ok = !q || text.includes(q);
+        a.hidden = !ok; if(ok) n++;
+      });
+      g.hidden = n === 0; hits += n;
+    });
+    nohit.hidden = hits > 0;
+  });
+
+  // 點截圖放大
+  const lb = document.getElementById('lb'), lbImg = document.getElementById('lbImg');
+  document.querySelector('main').addEventListener('click', (e)=>{
+    const img = e.target.closest('figure img'); if(!img) return;
+    lbImg.src = img.src; lbImg.alt = img.alt;
+    if(lb.showModal) lb.showModal();
+  });
+  document.getElementById('lbClose').addEventListener('click', ()=>lb.close());
+  lb.addEventListener('click', (e)=>{ if(e.target === lb) lb.close(); });
+}
+</script>
