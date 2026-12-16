@@ -1472,6 +1472,7 @@ function readEventForm(propose, id){
   const fd = new FormData($('#evForm'));
   const a = Object.fromEntries(fd.entries());
   const usePlans = a.price_mode === 'plans';
+  const priceBlank = !usePlans && String(a.price ?? '').trim() === '';
   delete a.price_mode;
   const val = (row, f)=>row.querySelector(`[data-f="${f}"]`).value.trim();
   const sessions = [...document.querySelectorAll('#sessionList [data-session]')].map(r=>({ date:val(r,'date'), start:val(r,'start'), end:val(r,'end') }));
@@ -1510,8 +1511,13 @@ function readEventForm(propose, id){
     if(a.plans.some(x=>!x.name)) errs.push('每個方案都要填名稱');
     if(a.plans.some(x=>x.price === '' || !Number.isInteger(Number(x.price)) || Number(x.price) < 0)) errs.push('每個方案都要填價格（0 以上的整數）');
     if(new Set(a.plans.map(x=>x.name)).size !== a.plans.length) errs.push('方案名稱不能重複');
+    // 已經有人選的方案不能改名或刪掉：接龍記的是方案名稱，改了就對不到價格（Excel 金額、付款通知會錯）
+    const names = new Set(a.plans.map(x=>x.name.replace(/\s+/g,' ')));
+    const used = [...new Set((orig?.signups || []).map(s=>s.option).filter(Boolean))].filter(o=>!names.has(o));
+    if(used.length) errs.push(`方案「${used.join('」「')}」已經有人選了，不能改名或刪除（價格可以改）`);
     a.plans = a.plans.map(x=>({ name:x.name, price:Number(x.price) }));
-  }else if(!Number.isInteger(a.price) || a.price < 0) errs.push('費用請填 0 以上的整數');
+  }else if(priceBlank) errs.push('請填寫費用（免費請填 0）');
+  else if(!Number.isInteger(a.price) || a.price < 0) errs.push('費用請填 0 以上的整數');
   if(!(a.capacity>=1) || !(a.threshold>=1)) errs.push('名額與門檻至少要 1');
   else if(a.threshold > a.capacity) errs.push('開班門檻不能大於名額上限');
   if(!(a.wait_max>=0 && a.wait_max<=20)) errs.push('候補人數請填 0～20');
