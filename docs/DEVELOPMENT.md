@@ -124,7 +124,8 @@
 - [ ] 實機測試：自揪申請／審核、圖片上傳（iPhone、Android、LINE 內建瀏覽器）、LINE 通知、下載 Excel
 - [x] 操作手冊 `manual/`（2026-12-02），網站頁尾、說明框、後台側邊欄加上連結
 - [x] 學姊第一階段測試回饋（2026-12-16，彙總見試算表「彙總」頁「確認後修改內容」欄）：每場分開填開始／結束時間（後台和自揪共用同一組表單元件）；費用改「無方案／有方案（名稱＋價格）」；同名稱同日期同開始時間擋重複；複製保留原日期時間；表單錯誤一次列出；人員清單「接龍中」改「已參加」（可選年月期間，Excel 同期間）；活動 Excel 加活動總收入、名單加金額；修正管理員的「我的自揪」是空的。migration `20261216000000_session_times_plans.sql`（新增 `start_time` `end_time` `plans`，從舊的 `time_text`、`options` 回填）
-- [ ] 部署 2026-12-16 版本：套用 migration `session_times_plans` → 部署 Edge Function `api` → 合併網頁到 `claude/dazzling-bell-q1quxi`（順序不能反：新網頁要新 API）
+- [x] **2026-12-16 部署到正式版**：套用 migration `session_times_plans`（29 場活動都拆出開始時間，7 場有方案的轉成 plans；只有開始時間的舊活動，編輯時要補結束時間）→ Edge Function `api` 版本 13 → 網頁合併到 `claude/dazzling-bell-q1quxi`。部署後用 pg_net 打 API 確認未登入與錯誤排程密碼都正確被擋
+- [ ] 實機測試（2026-12-16 版本）：開始／結束時間、有方案的接龍與付款通知、擋重複場次、人員清單已參加期間、Excel 活動總收入
 - [ ] 研究藍星的規定（上面都做完後再討論）
 - [ ] 從 LINE 社群對話紀錄新增活動（提案中，見下方）
 - [ ] 每日匯出到 Google 試算表
