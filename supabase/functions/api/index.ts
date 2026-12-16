@@ -133,13 +133,41 @@ function cleanNickname(v: unknown): string {
   return s;
 }
 
-// 方案選項：一行一個，最多 10 個（方案名稱裡常有「$1,450」這種逗號，所以只用換行分隔）
-function cleanOptions(v: unknown): string | null {
-  if (typeof v !== "string") return null;
-  const list = v.split(/\r?\n/).map((x) => x.trim().slice(0, 40)).filter(Boolean).slice(0, 10);
-  return list.length ? list.join("\n") : null;
+// 方案：[{ name, price }]，最多 10 個。沒有方案時回傳 null（活動只有一個價格 price）。
+// options 欄位仍存方案名稱（一行一個），接龍時記下的是方案名稱。
+type Plan = { name: string; price: number };
+function cleanPlans(v: unknown): Plan[] | null {
+  if (v === undefined || v === null) return null;
+  if (!Array.isArray(v)) throw new ApiError(400, "bad_plans");
+  const out: Plan[] = [];
+  for (const p of v.slice(0, 10)) {
+    const name = String((p as any)?.name ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+    if (!name) continue;
+    const price = Number((p as any)?.price);
+    if (!Number.isInteger(price) || price < 0) throw new ApiError(400, "bad_plan_price");
+    if (out.some((x) => x.name === name)) throw new ApiError(400, "duplicate_plan");
+    out.push({ name, price });
+  }
+  return out.length ? out : null;
 }
 const optionList = (s: string | null) => (s ? s.split("\n") : []);
+
+// 時間：開始、結束各一格（HH:MM）。time_text 由這兩格組成，給通知和畫面顯示用。
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+function cleanTime(v: unknown): string | null {
+  const s = typeof v === "string" ? v.trim() : "";
+  if (!s) return null;
+  if (!HHMM.test(s)) throw new ApiError(400, "bad_time");
+  return s;
+}
+function cleanSession(date: unknown, start: unknown, end: unknown) {
+  const event_date = typeof date === "string" ? date.trim() : "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(event_date)) throw new ApiError(400, "bad_date");
+  const start_time = cleanTime(start), end_time = cleanTime(end);
+  if (!start_time || !end_time) throw new ApiError(400, "missing_time");
+  if (end_time <= start_time) throw new ApiError(400, "bad_time_range");
+  return { event_date, start_time, end_time, time_text: `${start_time}–${end_time}` };
+}
 
 // 圖片：只接受這個 API 上傳時產生的路徑，最多 3 張
 function cleanImages(v: unknown): string[] {
@@ -154,20 +182,22 @@ function cleanImages(v: unknown): string[] {
 function cleanActivity(a: Record<string, unknown>) {
   const str = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
   const int = (v: unknown) => Number.isInteger(Number(v)) ? Number(v) : NaN;
+  // 有方案：價格以各方案為準，price 存最低價（列表顯示「$1,300 起」）；沒有方案：price 就是每人費用
+  const plans = cleanPlans(a.plans);
   const out = {
     category: str(a.category),
     title: str(a.title),
     host_name: str(a.host_name),
-    event_date: str(a.event_date),
-    time_text: str(a.time_text, 50) || null,
+    ...cleanSession(a.event_date, a.start_time, a.end_time),
     place: str(a.place) || null,
-    price: int(a.price ?? 0),
+    price: plans ? Math.min(...plans.map((p) => p.price)) : int(a.price ?? 0),
     price_note: str(a.price_note) || null,
     capacity: int(a.capacity),
     threshold: int(a.threshold),
     description: str(a.description, 4000) || null,
     booking_url: str(a.booking_url, 500) || null,
-    options: cleanOptions(a.options),
+    plans,
+    options: plans ? plans.map((p) => p.name).join("\n") : null,
     wait_max: int(a.wait_max ?? 0),
     images: cleanImages(a.images),
   };
@@ -175,11 +205,26 @@ function cleanActivity(a: Record<string, unknown>) {
   if (!(out.wait_max >= 0 && out.wait_max <= 20)) throw new ApiError(400, "bad_wait_max");
   if (!CATEGORIES.includes(out.category)) throw new ApiError(400, "bad_category");
   if (!out.title || !out.host_name) throw new ApiError(400, "missing_fields");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(out.event_date)) throw new ApiError(400, "bad_date");
   if (!(out.price >= 0)) throw new ApiError(400, "bad_price");
   if (!(out.capacity >= 1) || !(out.threshold >= 1)) throw new ApiError(400, "bad_numbers");
   if (out.threshold > out.capacity) throw new ApiError(400, "threshold_over_capacity");
   return out;
+}
+
+// 同一個活動名稱在同一天、同一個開始時間不能有兩場（上架中或待審核的）。
+// 例如「複製」後沒改日期時間，或「＋加一個日期」加了重複的場次。
+async function assertNoDuplicate(title: string, sessions: { event_date: string; start_time: string }[], excludeId?: string) {
+  const keys = sessions.map((s) => `${s.event_date} ${s.start_time}`);
+  if (new Set(keys).size !== keys.length) throw new ApiError(409, "duplicate_session");
+  const { data, error } = await db.from("activities")
+    .select("id, event_date, start_time")
+    .eq("title", title)
+    .in("event_date", [...new Set(sessions.map((s) => s.event_date))])
+    .in("status", ["open", "pending"]);
+  if (error) throw error;
+  if ((data ?? []).some((r) => r.id !== excludeId && keys.includes(`${r.event_date} ${r.start_time}`))) {
+    throw new ApiError(409, "duplicate_session");
+  }
 }
 
 async function mySignupIds(memberId: string): Promise<string[]> {
@@ -193,7 +238,7 @@ async function mySignupIds(memberId: string): Promise<string[]> {
 }
 
 const ACT_FIELDS =
-  "id, category, title, host_name, event_date, time_text, place, price, price_note, capacity, threshold, description, booking_url, options, wait_max, images, status, created_by, review_note, reviewed_at, created_at, cancel_reason";
+  "id, category, title, host_name, event_date, time_text, start_time, end_time, place, price, price_note, capacity, threshold, description, booking_url, options, plans, wait_max, images, status, created_by, review_note, reviewed_at, created_at, cancel_reason";
 
 // 圖片沒有任何活動在用了才真的刪掉（「複製活動」會共用同一張圖）
 async function cleanupImages(paths: string[]) {
@@ -267,16 +312,24 @@ function extUrl(u: string) {
   try{ const x = new URL(u); x.searchParams.set('openExternalBrowser', '1'); return x.toString(); } catch { return u; }
 }
 
-const NOTIFY_FIELDS = "id, title, event_date, time_text, capacity, threshold, wait_max, price, price_note, booking_url, category, created_by, status";
+const NOTIFY_FIELDS = "id, title, event_date, time_text, capacity, threshold, wait_max, price, price_note, plans, booking_url, category, created_by, status";
 type NotifyAct = {
   id: string; title: string; event_date: string; time_text: string | null; capacity: number; threshold: number;
-  wait_max: number; price: number; price_note: string | null; booking_url: string | null; category: string;
+  wait_max: number; price: number; price_note: string | null; plans: Plan[] | null; booking_url: string | null; category: string;
   created_by: string | null; status: string;
 };
 
-// 付款說明（成團通知、成團後接龍、候補遞補共用）
-function payText(a: NotifyAct) {
-  const price = a.price ? `$${Number(a.price).toLocaleString("en-US")}${a.price_note ? `（${a.price_note}）` : ""}` : "免費";
+const fmtMoney = (n: number) => (n ? `$${Number(n).toLocaleString("en-US")}` : "免費");
+
+// 付款說明（成團通知、成團後接龍、候補遞補共用）。有方案時顯示這個人選的方案和價格
+function payText(a: NotifyAct, option?: string | null) {
+  const note = a.price_note ? `（${a.price_note}）` : "";
+  const plan = a.plans?.find((p) => p.name === option);
+  const price = plan
+    ? `${fmtMoney(plan.price)}${note}・方案：${plan.name}`
+    : a.plans?.length
+    ? a.plans.map((p) => `${p.name} ${fmtMoney(p.price)}`).join("／") + note
+    : `${fmtMoney(a.price)}${note}`;
   const how = a.booking_url
     ? `請在活動前 7 天完成預約付款：\n${extUrl(a.booking_url)}`
     : a.category === "member"
@@ -290,7 +343,7 @@ function payText(a: NotifyAct) {
 async function activeSignups(activityId: string) {
   return await fetchAll<any>(() =>
     db.from("signups")
-      .select("id, member_id, created_at, paid, members(nickname, line_user_id, line_display_name)")
+      .select("id, member_id, created_at, paid, option, members(nickname, line_user_id, line_display_name)")
       .eq("activity_id", activityId).is("cancelled_at", null)
       .order("created_at").order("id")
   );
@@ -312,10 +365,18 @@ async function maybeNotifyReached(activityId: string): Promise<boolean> {
     .select(NOTIFY_FIELDS).maybeSingle<NotifyAct>();
   if (!a) return false;   // 別的請求已經發過了
 
-  await pushLine(
-    list.slice(0, a.capacity).map((s) => s.members?.line_user_id),
-    `🎉【成團通知】${a.title}\n${fmtWhen(a)}\n已達 ${a.threshold} 人開班門檻，活動確定舉行！\n${payText(a)}\n\n活動頁：${evLink(a.id)}`,
-  );
+  // 依選的方案分開發，每個人看到自己方案的價格
+  const byOption = new Map<string, string[]>();
+  for (const s of list.slice(0, a.capacity)) {
+    const k = s.option ?? "";
+    byOption.set(k, [...(byOption.get(k) ?? []), s.members?.line_user_id]);
+  }
+  for (const [opt, ids] of byOption) {
+    await pushLine(
+      ids,
+      `🎉【成團通知】${a.title}\n${fmtWhen(a)}\n已達 ${a.threshold} 人開班門檻，活動確定舉行！\n${payText(a, opt)}\n\n活動頁：${evLink(a.id)}`,
+    );
+  }
   await pushLine(
     await adminLineIds(),
     `✅【成團】${a.title}\n${fmtWhen(a)}・目前 ${Math.min(list.length, a.capacity)}／${a.capacity} 人（門檻 ${a.threshold} 人）\n` +
@@ -356,7 +417,7 @@ async function afterJoin(activityId: string, memberId: string) {
         if (idx >= 0 && idx < a.capacity) {
           await pushLine(
             [list[idx].members?.line_user_id],
-            `🎉【接龍成功・請付款】${a.title}\n${fmtWhen(a)}\n這場已經成團，你是正取第 ${idx + 1} 位。\n${payText(a)}\n\n活動頁：${evLink(a.id)}`,
+            `🎉【接龍成功・請付款】${a.title}\n${fmtWhen(a)}\n這場已經成團，你是正取第 ${idx + 1} 位。\n${payText(a, list[idx].option)}\n\n活動頁：${evLink(a.id)}`,
           );
         }
       }
@@ -436,13 +497,36 @@ async function runDaily() {
   return out;
 }
 
+// 「已參加」的活動日期，依社員分組。四個條件都要符合：
+// 活動日期已過、活動成團（正取人數到開班門檻）、本人是正取、已付款。流標或刪除的活動不算。
+async function attendedDates(): Promise<Record<string, string[]>> {
+  const acts = await fetchAll<any>(() =>
+    db.from("activities").select("id, event_date, capacity, threshold").eq("status", "open").lt("event_date", twToday())
+  );
+  const out: Record<string, string[]> = {};
+  for (let i = 0; i < acts.length; i += 100) {
+    const chunk = acts.slice(i, i + 100);
+    const rows = await fetchAll<any>(() =>
+      db.from("signups").select("activity_id, member_id, paid")
+        .in("activity_id", chunk.map((a) => a.id)).is("cancelled_at", null)
+        .order("created_at").order("id")
+    );
+    for (const a of chunk) {
+      const main = rows.filter((r) => r.activity_id === a.id).slice(0, a.capacity);
+      if (main.length < a.threshold) continue;
+      for (const s of main) if (s.paid) (out[s.member_id] ||= []).push(a.event_date);
+    }
+  }
+  return out;
+}
+
 // 只回傳給前端需要的欄位；review_note 只給管理員和申請人本人
 function activityOut(a: any, viewer: Member) {
   const own = a.created_by === viewer.id;
   return {
     id: a.id, category: a.category, title: a.title, host_name: a.host_name, event_date: a.event_date,
-    time_text: a.time_text, place: a.place, price: a.price, price_note: a.price_note, capacity: a.capacity,
-    threshold: a.threshold, description: a.description, booking_url: a.booking_url, options: a.options,
+    time_text: a.time_text, start_time: a.start_time ?? null, end_time: a.end_time ?? null, place: a.place, price: a.price, price_note: a.price_note, capacity: a.capacity,
+    threshold: a.threshold, description: a.description, booking_url: a.booking_url, options: a.options, plans: a.plans ?? null,
     wait_max: a.wait_max, images: a.images ?? [], status: a.status, mine_created: own,
     cancel_reason: a.cancel_reason ?? null,
     ...(viewer.is_admin || own
@@ -504,7 +588,7 @@ async function handle(body: Record<string, unknown>) {
         : [];
       return {
         activities: activities.map((a) => activityOut(a, m)),
-        myProposals: m.is_admin ? [] : mine.map((a) => activityOut(a, m)),
+        myProposals: mine.map((a) => activityOut(a, m)),
         signups: signups.map((s) => ({ activity_id: s.activity_id, nickname: s.members?.nickname, option: s.option })),
       };
     }
@@ -577,9 +661,9 @@ async function handle(body: Record<string, unknown>) {
       const m = requireApproved(member);
       const a = cleanActivity({ ...(body.activity ?? {}) as Record<string, unknown>, category: "member" });
       a.booking_url = null;   // 預約付款連結只有管理員能設定
-      const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);   // 台灣日期
-      if (a.event_date < today) throw new ApiError(400, "date_passed");
+      if (a.event_date < twToday()) throw new ApiError(400, "date_passed");
       const id = typeof body.id === "string" && body.id ? body.id : null;
+      await assertNoDuplicate(a.title, [a], id ?? undefined);
       let notify = true;
       if (id) {
         // 修改自己「待審核／已退回」的申請；已退回的改完會重新送審
@@ -681,21 +765,26 @@ async function handle(body: Record<string, unknown>) {
       const a = cleanActivity((body.activity ?? {}) as Record<string, unknown>);
       const id = typeof body.id === "string" && body.id ? body.id : null;
       if (id) {
-        const { data: old } = await db.from("activities").select("images").eq("id", id).maybeSingle();
+        const { data: old } = await db.from("activities").select("images, event_date").eq("id", id).maybeSingle();
         if (!old) throw new ApiError(404, "not_found");
+        // 過去的日期不能選；已經舉行過的活動，日期沒改就照常可以編輯
+        if (a.event_date !== old.event_date && a.event_date < twToday()) throw new ApiError(400, "date_passed");
+        await assertNoDuplicate(a.title, [a], id);
         const { error } = await db.from("activities").update(a).eq("id", id);
         if (error) throw error;
         await cleanupImages((old.images ?? []).filter((p: string) => !a.images.includes(p)));
         await background(maybeNotifyReached(id).then(() => maybeNotifyFull(id)).catch((e) => console.error(e)));   // 例如把門檻調低後剛好成團
         return { ok: true, created: 0 };
       }
-      // 新增時可以一次給多個日期（同一份內容，每個日期一場）
-      const extra = Array.isArray(body.dates) ? body.dates.map(String) : [];
-      const dates = [...new Set([a.event_date, ...extra])].slice(0, 20);
-      if (dates.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d))) throw new ApiError(400, "bad_date");
-      const { error } = await db.from("activities").insert(dates.map((d) => ({ ...a, event_date: d, created_by: m.id })));
+      // 新增時可以一次建立多場：同一份內容，每一場有自己的日期、開始和結束時間
+      const extra = (Array.isArray(body.dates) ? body.dates : []).slice(0, 19)
+        .map((d: any) => cleanSession(d?.date, d?.start_time, d?.end_time));
+      const sessions = [{ event_date: a.event_date, start_time: a.start_time, end_time: a.end_time, time_text: a.time_text }, ...extra];
+      if (sessions.some((x) => x.event_date < twToday())) throw new ApiError(400, "date_passed");
+      await assertNoDuplicate(a.title, sessions);
+      const { error } = await db.from("activities").insert(sessions.map((x) => ({ ...a, ...x, created_by: m.id })));
       if (error) throw error;
-      return { ok: true, created: dates.length };
+      return { ok: true, created: sessions.length };
     }
 
     // 刪除活動：還沒舉行、有人接龍時要填原因，並用 LINE 通知所有接龍的人
@@ -777,7 +866,7 @@ async function handle(body: Record<string, unknown>) {
         await background(Promise.all([
           pushLine([promoted.members?.line_user_id],
             `🎉【候補遞補成功】${a.title}\n${fmtWhen(a)}\n有人取消，你從候補遞補為正取！\n` +
-              (reached ? `${payText(a)}\n\n活動頁：${evLink(a.id)}` : `成團後會再通知你付款。\n活動頁：${evLink(a.id)}`)),
+              (reached ? `${payText(a, promoted.option)}\n\n活動頁：${evLink(a.id)}` : `成團後會再通知你付款。\n活動頁：${evLink(a.id)}`)),
           adminLineIds().then((ids) => pushLine(ids,
             `🔁【候補遞補】${a.title}\n${fmtWhen(a)}\n${who} 從候補遞補為正取（補 ${removed.members?.nickname ?? "?"} 的位置）。\n` +
               (reached ? "已通知本人付款，收到款項後請到名單勾「已付款」。" : "還沒成團，成團時會一起通知付款。") + `\n${evLink(a.id)}`)),
@@ -805,13 +894,14 @@ async function handle(body: Record<string, unknown>) {
 
     case "admin_members": {
       requireAdmin(member);
-      const [members, active] = await Promise.all([
+      const [members, active, attended] = await Promise.all([
         fetchAll<any>(() =>
           db.from("members")
             .select("id, nickname, line_display_name, status, is_admin, created_at, reviewed_at")
             .order("created_at", { ascending: false })
         ),
         fetchAll<any>(() => db.from("signups").select("member_id").is("cancelled_at", null)),
+        attendedDates(),
       ]);
       const count: Record<string, number> = {};
       active.forEach((s) => { count[s.member_id] = (count[s.member_id] ?? 0) + 1; });
@@ -825,6 +915,7 @@ async function handle(body: Record<string, unknown>) {
           created_at: m.created_at,
           reviewed_at: m.reviewed_at,
           active_signups: count[m.id] ?? 0,
+          attended: attended[m.id] ?? [],   // 已參加的活動日期（網頁依選的年月區間計算場數）
         })),
       };
     }

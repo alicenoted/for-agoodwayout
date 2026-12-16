@@ -39,7 +39,7 @@
 | 表 | 內容 | 公開？ |
 |---|---|---|
 | `members` | LINE 內部 ID、LINE 顯示名稱、社群暱稱、是否為管理員、審核狀態（`pending` / `approved` / `disabled`）、審核時間 | 否 |
-| `activities` | 類別、名稱、日期、地點、費用、名額、開班門檻、候補人數 `wait_max`、預約付款連結 `booking_url`、方案選項 `options`（一行一個）、圖片 `images`（Storage 路徑，最多 3 個）、狀態 `status`（`open` 上架／`pending` 自揪待審核／`rejected` 退回／`cancelled`）、退回原因 `review_note`、成團通知時間 `reached_notified_at` | 否（通過審核的成員經由 API 讀取；待審核／退回只有管理員和申請人本人看得到） |
+| `activities` | 類別、名稱、日期 `event_date`、開始／結束時間 `start_time` `end_time`（HH:MM；`time_text`＝「開始–結束」給通知和畫面用）、地點、費用 `price`（有方案時＝最低價）、方案 `plans`（`[{name, price}]`，沒有方案＝null）、名額、開班門檻、候補人數 `wait_max`、預約付款連結 `booking_url`、方案名稱 `options`（一行一個，由 `plans` 產生，接龍時比對用）、圖片 `images`（Storage 路徑，最多 3 個）、狀態 `status`（`open` 上架／`pending` 自揪待審核／`rejected` 退回／`cancelled`）、退回原因 `review_note`、成團通知時間 `reached_notified_at` | 否（通過審核的成員經由 API 讀取；待審核／退回只有管理員和申請人本人看得到） |
 | `signups` | 哪個社員、哪場活動、接龍時間、取消時間、選的方案 `option`、給管理員的備註 `note`、已付款 `paid` | 否（API 只回傳暱稱和方案） |
 | `site_content` | 網站文字內容（目前只有 `about`：關於出走社） | 否（通過審核的成員經由 API 讀取） |
 | `notify_log` | 每日提醒發過的日期（避免同一天重發） | 否 |
@@ -123,6 +123,8 @@
 - [x] **2026-11-28 部署到正式版**：套用 migration `proposals_images_notify`、`notify_matrix`、`daily_cron`；Edge Function `api` 版本 11；網頁合併到 `claude/dazzling-bell-q1quxi`（GitHub Pages）。部署後用 pg_net 打 API 確認錯誤密碼與未登入都正確被擋
 - [ ] 實機測試：自揪申請／審核、圖片上傳（iPhone、Android、LINE 內建瀏覽器）、LINE 通知、下載 Excel
 - [x] 操作手冊 `manual/`（2026-12-02），網站頁尾、說明框、後台側邊欄加上連結
+- [x] 學姊第一階段測試回饋（2026-12-16，彙總見試算表「彙總」頁「確認後修改內容」欄）：每場分開填開始／結束時間（後台和自揪共用同一組表單元件）；費用改「無方案／有方案（名稱＋價格）」；同名稱同日期同開始時間擋重複；複製保留原日期時間；表單錯誤一次列出；人員清單「接龍中」改「已參加」（可選年月期間，Excel 同期間）；活動 Excel 加活動總收入、名單加金額；修正管理員的「我的自揪」是空的。migration `20261216000000_session_times_plans.sql`（新增 `start_time` `end_time` `plans`，從舊的 `time_text`、`options` 回填）
+- [ ] 部署 2026-12-16 版本：套用 migration `session_times_plans` → 部署 Edge Function `api` → 合併網頁到 `claude/dazzling-bell-q1quxi`（順序不能反：新網頁要新 API）
 - [ ] 研究藍星的規定（上面都做完後再討論）
 - [ ] 從 LINE 社群對話紀錄新增活動（提案中，見下方）
 - [ ] 每日匯出到 Google 試算表
@@ -133,13 +135,13 @@
 |---|---|---|
 | `me` | 登入者 | 回傳暱稱、是否管理員、審核狀態、自己接龍的活動 |
 | `set_nickname` | 登入者 | 第一次建立社員資料（狀態 `pending`）或修改暱稱；重複回 `409 nickname_taken` |
-| `data` | 通過審核者 | 近 180 天起的開放活動＋各活動的接龍暱稱；管理員另外拿到待審核／退回的自揪申請（含申請人）；社員另外拿到自己的申請 `myProposals` |
+| `data` | 通過審核者 | 近 180 天起的開放活動＋各活動的接龍暱稱；管理員另外拿到待審核／退回的自揪申請（含申請人）；每個人（含管理員）另外拿到自己的申請 `myProposals` |
 | `join` | 通過審核者 | 接龍後若達開班門檻且還沒發過，發成團通知。帶 `option`（有方案時必填，否則 `400 bad_option`）、`note`（選填，100 字內）。呼叫 `join_activity()`，回 `ok` / `reached`（這位剛好讓活動成團）/ `waitlist`（正取已滿，排進候補）/ `full`（正取和候補都滿）/ `already_joined` / `not_found` |
 | `about` | 通過審核者 | 「關於出走社」內容 |
 | `upload_image` | 通過審核者 | `data`＝圖片 data URL（2MB 內、檔頭須為 JPEG/PNG/WebP）。回傳 `path`，存活動時放進 `images` |
-| `propose_activity` | 通過審核者 | 送出自揪申請（`activity`）；帶 `id`＝修改自己待審核／已退回的申請（退回的會重新送審）。新申請與退回後重送會通知管理員。錯誤：`too_many_pending`、`date_passed` |
+| `propose_activity` | 通過審核者 | 送出自揪申請（`activity`）；帶 `id`＝修改自己待審核／已退回的申請（退回的會重新送審）。新申請與退回後重送會通知管理員。錯誤：`too_many_pending`、`date_passed`、`duplicate_session` |
 | `withdraw_proposal` | 通過審核者 | 撤回（刪除）自己待審核／已退回的申請 |
-| `admin_save_activity` | 管理員 | 新增、編輯活動；新增時可帶 `dates` 陣列，同一份內容一次建立多場 |
+| `admin_save_activity` | 管理員 | 新增、編輯活動；`activity` 帶 `event_date`、`start_time`、`end_time`（必填，結束晚於開始），`plans`（有方案）或 `price`（無方案）。新增時可帶 `dates`＝`[{date, start_time, end_time}]`（最多 19 場），同一份內容一次建立多場。同一個名稱、同一天、同一個開始時間已有上架中或待審核的活動 → `409 duplicate_session`。其他錯誤：`missing_time`、`bad_time_range`、`bad_plan_price`、`duplicate_plan`、`date_passed` |
 | `admin_review_activity` | 管理員 | `decision`＝`approve` / `reject`、`note`＝更改建議（退回時必填，否則 `400 note_required`；通過時選填，一起通知申請人）。管理員不直接改申請內容。只處理 `pending` 的申請（否則 `409 not_pending`），結果用 LINE 通知申請人 |
 | `admin_delete_activity` | 管理員 | 刪除活動。還沒舉行、有人接龍時要帶 `reason`（否則 `400 reason_required`），並用 LINE 通知所有接龍的人 |
 | `admin_cancel_activity` | 管理員 | 流標：`status` 改 `cancelled`（社員看得到「已流標」），`reason` 選填；通知所有接龍的人 |
@@ -147,7 +149,7 @@
 | `admin_export` | 管理員 | `activityIds` 陣列 → 這些活動的完整接龍名單（下載 Excel 用） |
 | `admin_roster` / `admin_remove_signup` / `admin_set_paid` | 管理員 | 看名單（含 LINE 名稱、方案、備註、已付款）、移除接龍、勾選已付款 |
 | `admin_save_about` | 管理員 | 儲存「關於出走社」內容（2 萬字內） |
-| `admin_members` / `admin_update_member` | 管理員 | 人員清單；改審核狀態、設定管理員（不能停用或取消自己） |
+| `admin_members` / `admin_update_member` | 管理員 | 人員清單（`attended`＝每人已參加活動的日期：日期已過、成團、正取、已付款）；改審核狀態、設定管理員（不能停用或取消自己） |
 
 未通過審核的人呼叫需要審核的 action 會收到 `403 pending` 或 `403 disabled`。
 

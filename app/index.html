@@ -146,6 +146,19 @@
   .contact-list .meta b{color:var(--ink-2);font-weight:600}
   .extra-dates{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   .extra-dates .input{width:auto}
+  /* 共用表單元件：場次（日期＋開始＋結束）、方案（名稱＋價格）。後台新增活動和社員自揪用同一套 */
+  .row-list{display:flex;flex-direction:column;gap:8px}
+  .session-row,.plan-row{display:grid;gap:8px;align-items:center}
+  .session-row{grid-template-columns:minmax(150px,1.3fr) 1fr auto 1fr 32px}
+  .session-row .to{color:var(--muted);font-size:13px}
+  .plan-row{grid-template-columns:1fr 120px 32px}
+  .row-rm{width:32px;height:32px;border:0;border-radius:50%;background:var(--bg);color:var(--muted);font-size:18px;line-height:1;cursor:pointer}
+  .row-rm:disabled{visibility:hidden}
+  @media (max-width:520px){.session-row{grid-template-columns:1fr auto 1fr 32px}.session-row .s-date{grid-column:1/-1}}
+  .err ul{margin:4px 0 0;padding-left:20px}
+  .range-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:2px 0 4px;font-size:13px;color:var(--ink-2)}
+  .range-bar select.input{width:auto;padding:6px 8px;border-radius:10px}
+  .range-note{font-size:12px;color:var(--muted);margin-bottom:12px}
   .ev-table{min-width:0}
   .ev-table th:nth-child(1){width:120px} .ev-table th:nth-child(3){width:110px} .ev-table th:nth-child(4){width:170px} .ev-table th:nth-child(5){width:170px}
   .ev-row{cursor:pointer}
@@ -451,9 +464,11 @@
   </section>
   <section id="membersPanel" class="hidden">
     <nav class="tabs" id="memberFilters" style="position:static;padding-top:0"></nav>
+    <div class="range-bar" id="memberRange"></div>
+    <div class="range-note">已參加＝活動日期已過、活動成團、本人是正取、已付款，四項都符合才算。下載 Excel 也用這個期間。</div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>社群暱稱</th><th>LINE 名稱</th><th>狀態</th><th>加入日期</th><th>接龍中</th><th>操作</th></tr></thead>
+        <thead><tr><th>社群暱稱</th><th>LINE 名稱</th><th>狀態</th><th>加入日期</th><th>已參加</th><th>操作</th></tr></thead>
         <tbody id="memberRows"></tbody>
       </table>
     </div>
@@ -502,7 +517,8 @@ const TODAY = new Date();
 const todayKey = `${TODAY.getFullYear()}-${pad(TODAY.getMonth()+1)}-${pad(TODAY.getDate())}`;
 
 let state = { events: [], myProposals: [], me: null, mine: new Set(), idToken: null, members: [] };
-let ui = { mode:'member', cat:'all', ym:[TODAY.getFullYear(), TODAY.getMonth()], day:null, atab:'events', mfilter:'all', efilter:'all' };
+let ui = { mode:'member', cat:'all', ym:[TODAY.getFullYear(), TODAY.getMonth()], day:null, atab:'events', mfilter:'all', efilter:'all',
+           range:{ fy:'', fm:'', ty:'', tm:'' } };   // range：人員清單「已參加場數」的期間（空白＝全部）
 let prefs = { hideHowto:false, view:'list', showEnded:false };   // showEnded：後台活動管理是否列出已結束的活動   // view：活動顯示方式，預設列表
 try{ prefs = { ...prefs, ...JSON.parse(localStorage.getItem('gwo-prefs') || '{}') }; }catch(e){}
 function savePrefs(){ try{ localStorage.setItem('gwo-prefs', JSON.stringify(prefs)); }catch(e){} }
@@ -511,6 +527,16 @@ function savePrefs(){ try{ localStorage.setItem('gwo-prefs', JSON.stringify(pref
 const $ = (s)=>document.querySelector(s);
 const esc = (s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = (n)=> n ? '$'+Number(n).toLocaleString('en-US') : '免費';
+// 費用：無方案＝一個價格；有方案＝每個方案各自的價格（列表顯示最低價「起」）
+const planPrice = (ev, opt)=>{ const p = ev.plans.find(x=>x.name===opt); return p ? p.price : ev.price; };
+function priceLabel(ev){
+  if(!ev.plans.length) return money(ev.price);
+  const ps = ev.plans.map(p=>p.price), lo = Math.min(...ps), hi = Math.max(...ps);
+  return lo === hi ? money(lo) : `${money(lo)} 起`;
+}
+const feeHtml = (ev)=> (ev.plans.length
+  ? ev.plans.map(p=>`${esc(p.name)}：<b>${money(p.price)}</b>`).join('<br>')
+  : `<b>${money(ev.price)}</b>`) + (ev.priceNote ? (ev.plans.length ? '<br>' : '・') + esc(ev.priceNote) : '');
 function parseD(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
 function fmtDate(s){ const d=parseD(s); return `${d.getMonth()+1}/${d.getDate()}（${WEEK[d.getDay()]}）`; }
 function fmtTime(iso){ const d=new Date(iso); return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
@@ -573,9 +599,10 @@ async function loadData(){
   sus.forEach(s=>{ (by[s.activity_id] ||= []).push({ nick:s.nickname, option:s.option||'' }); });
   const toEv = (a)=>({
     id:a.id, cat:a.category, title:a.title, host:a.host_name, date:a.event_date,
-    time:a.time_text||'', place:a.place||'', price:a.price, priceNote:a.price_note||'',
+    time:a.time_text||'', start:a.start_time||'', end:a.end_time||'', place:a.place||'', price:a.price, priceNote:a.price_note||'',
     capacity:a.capacity, threshold:a.threshold, desc:a.description||'',
-    booking:a.booking_url||'', options:a.options ? a.options.split('\n') : [], waitMax:a.wait_max||0,
+    booking:a.booking_url||'', waitMax:a.wait_max||0,
+    plans: a.plans?.length ? a.plans : (a.options ? a.options.split('\n').map(n=>({ name:n, price:a.price })) : []),
     images:a.images||[], status:a.status||'open', mineCreated:!!a.mine_created,
     reviewNote:a.review_note||'', cancelReason:a.cancel_reason||'', submittedAt:a.created_at||'', proposer:a.proposer||'', proposerLine:a.proposer_line||'',
     signups: by[a.id] || [],
@@ -714,7 +741,7 @@ function rowHtml(ev){
   const i=info(ev), c=CATS[ev.cat];
   return `<tr class="ev-row${i.ended ? ' ended' : ''}" data-open="${ev.id}">
       <td class="c-date">${fmtDate(ev.date)}<div class="sub">${esc(ev.time)}</div></td>
-      <td class="c-main"><div class="t">${esc(ev.title)}</div><div class="sub">${money(ev.price)}・${esc(ev.host)}</div></td>
+      <td class="c-main"><div class="t">${esc(ev.title)}</div><div class="sub">${priceLabel(ev)}・${esc(ev.host)}</div></td>
       <td class="c-cat"><span class="chip" style="background:${c.color}">${c.name}</span></td>
       <td class="c-prog">${progress(ev,i)}</td>
       <td class="c-status"><span class="badge ${i.cls}">${i.status}</span>${isMine(ev) ? (amWaiting(ev) ? '<div class="mine-tag" style="color:var(--warn)">⏳ 你在候補</div>' : '<div class="mine-tag">✓ 你已接龍</div>') : ''}</td>
@@ -729,7 +756,7 @@ function cardHtml(ev){
       <div class="card-body">
         <div class="meta-row"><span class="chip" style="background:${c.color}">${c.name}</span><span class="date">${fmtDate(ev.date)} ${esc(ev.time)}</span></div>
         <h3>${esc(ev.title)}</h3>
-        <div class="meta-row"><span class="price">${money(ev.price)}</span><span class="sub">${esc(ev.priceNote)}</span><span class="spacer"></span><span class="badge ${i.cls}">${i.status}</span></div>
+        <div class="meta-row"><span class="price">${priceLabel(ev)}</span><span class="sub">${esc(ev.priceNote)}</span><span class="spacer"></span><span class="badge ${i.cls}">${i.status}</span></div>
         <div>${progress(ev,i)}</div>
         <div class="faces">${faces || (i.ended ? '' : '<span class="sub">還沒有人報名，當第一個吧！</span>')}${more?`<span class="more">${more}</span>`:''}${isMine(ev) ? (amWaiting(ev) ? '<span class="spacer"></span><span class="badge full">⏳ 你在候補</span>' : '<span class="spacer"></span><span class="badge go">✓ 你已接龍</span>') : ''}</div>
       </div></button>`;
@@ -846,8 +873,8 @@ function openDetail(id){
     callout = `<div class="callout info">💡<div><b>現在接龍不用付錢</b>滿 ${ev.threshold} 人才開班，成團後${ev.booking ? '再到預約系統完成付款' : '管理員會在 LINE 社群通知付款方式'}。請確認可以參加再接龍。</div></div>`;
   }
 
-  const optSelect = ev.options.length ? `<label class="field"><span>選擇方案</span>
-        <select class="input" id="jOption"><option value="">請選擇</option>${ev.options.map(o=>`<option>${esc(o)}</option>`).join('')}</select></label>` : '';
+  const optSelect = ev.plans.length ? `<label class="field"><span>選擇方案</span>
+        <select class="input" id="jOption"><option value="">請選擇</option>${ev.plans.map(p=>`<option value="${esc(p.name)}">${esc(p.name)}・${money(p.price)}</option>`).join('')}</select></label>` : '';
   const joinForm = (!mine && i.canJoin) ? `
     <div class="sec" id="joinSec">
       <h4>${i.isWait ? '加入候補' : '+1 加入接龍'}</h4>
@@ -861,7 +888,7 @@ function openDetail(id){
   let cta;
   if(mine) cta = waiting ? `<div class="left"><b>⏳ 候補中</b>・${esc(myNick)}<br>需要取消請私訊管理員</div>`
                          : `<div class="left"><b>✓ 已接龍</b>・${esc(myNick)}<br>需要取消請私訊管理員</div>${i.reached && ev.booking ? `<a class="btn" href="${esc(ev.booking)}" target="_blank" rel="noopener" data-ext>預約付款 ↗</a>` : ''}`;
-  else if(i.canJoin) cta = `<div class="left"><b>${money(ev.price)}</b> ${esc(ev.priceNote)}<br>${i.isWait ? `已滿團・候補剩 ${ev.capacity + ev.waitMax - i.total} 位` : `剩 ${i.left} 個名額`}</div><button class="btn" data-join="${ev.id}">${i.isWait ? '加入候補' : '+1 接龍'}</button>`;
+  else if(i.canJoin) cta = `<div class="left"><b>${priceLabel(ev)}</b> ${esc(ev.priceNote)}<br>${i.isWait ? `已滿團・候補剩 ${ev.capacity + ev.waitMax - i.total} 位` : `剩 ${i.left} 個名額`}</div><button class="btn" data-join="${ev.id}">${i.isWait ? '加入候補' : '+1 接龍'}</button>`;
   else if(i.flopped) cta = `<div class="left"><b>活動已流標</b><br>下次再一起出走 🙏</div>`;
   else if(i.ended) cta = `<div class="left"><b>活動已結束</b></div>`;
   else cta = `<div class="left"><b>${ev.waitMax ? '已滿團，候補也滿了' : '已滿團'}</b><br>下次早點來 🙏</div><button class="btn" disabled>已滿團</button>`;
@@ -874,9 +901,8 @@ function openDetail(id){
       <dl class="info">
         <dt>日期</dt><dd>${fmtDate(ev.date)} ${esc(ev.time)}</dd>
         <dt>地點</dt><dd>${esc(ev.place)}</dd>
-        <dt>費用</dt><dd><b>${money(ev.price)}</b>${ev.priceNote?'・'+esc(ev.priceNote):''}</dd>
+        <dt>費用</dt><dd>${feeHtml(ev)}</dd>
         <dt>${ev.cat==='member' ? '揪團人' : '帶領'}</dt><dd>${esc(ev.host)}</dd>
-        ${ev.options.length ? `<dt>方案</dt><dd>${ev.options.map(esc).join('<br>')}</dd>` : ''}
       </dl>
       ${galleryHtml(ev)}
     </div>
@@ -970,7 +996,37 @@ function renderAdmin(){
   if(tab==='members') renderMembers(); else if(tab==='content') renderContentEditor(); else renderEvents();
 }
 
+// 已參加場數的期間：起訖年月，空白＝不限。只選年份＝那一整年
+function rangeKeys(){
+  const r = ui.range;
+  return { from: r.fy ? `${r.fy}-${pad(r.fm || 1)}` : '', to: r.ty ? `${r.ty}-${pad(r.tm || 12)}` : '' };
+}
+function rangeLabel(){
+  const r = ui.range;
+  if(!r.fy && !r.ty) return '全部期間';
+  return `${r.fy ? `${r.fy}/${r.fm || 1}` : '最早'}～${r.ty ? `${r.ty}/${r.tm || 12}` : '最新'}`;
+}
+function attendedN(m){
+  const { from, to } = rangeKeys();
+  if(from && to && from > to) return 0;
+  return (m.attended || []).filter(d=>{ const k = d.slice(0,7); return (!from || k >= from) && (!to || k <= to); }).length;
+}
+function renderRangeBar(){
+  const thisYear = TODAY.getFullYear();
+  const y0 = Math.min(thisYear, ...state.members.map(m=>new Date(m.created_at).getFullYear()), ...state.members.flatMap(m=>(m.attended||[]).map(d=>Number(d.slice(0,4)))));
+  const years = []; for(let y = thisYear; y >= y0; y--) years.push(String(y));
+  const r = ui.range;
+  const ysel = (k)=>`<select class="input" data-range="${k}" aria-label="${k==='fy' ? '起始年份' : '結束年份'}"><option value="">不限</option>${years.map(y=>`<option value="${y}" ${r[k]===y ? 'selected' : ''}>${y} 年</option>`).join('')}</select>`;
+  const msel = (k, yk)=>`<select class="input" data-range="${k}" ${r[yk] ? '' : 'disabled'} aria-label="${k==='fm' ? '起始月份' : '結束月份'}"><option value="">${k==='fm' ? '1 月' : '12 月'}</option>${Array.from({length:12},(_,i)=>String(i+1)).map(m=>`<option value="${m}" ${r[k]===m ? 'selected' : ''}>${m} 月</option>`).join('')}</select>`;
+  const { from, to } = rangeKeys();
+  const changed = r.fy || r.fm || r.ty || r.tm;
+  $('#memberRange').innerHTML = `<b>已參加場數的期間</b>${ysel('fy')}${msel('fm','fy')}<span>～</span>${ysel('ty')}${msel('tm','ty')}
+    <button class="btn ghost sm" data-rangereset ${changed ? '' : 'disabled'}>回到預設值</button>
+    ${from && to && from > to ? '<span class="err" style="min-height:0">起始年月不能晚於結束年月</span>' : ''}`;
+}
+
 function renderMembers(){
+  renderRangeBar();
   const ms = state.members;
   const n = (st)=>ms.filter(m=>m.status===st).length;
   const filters = [['all','全部',ms.length],['pending','待審核',n('pending')],['approved','已通過',n('approved')],['disabled','已停用',n('disabled')]];
@@ -989,7 +1045,7 @@ function renderMembers(){
       <td>${esc(m.line_name||'—')}</td>
       <td><span class="badge ${cls}">${STATUS_LABEL[m.status]}</span>${m.is_admin?' <span class="badge admin">管理員</span>':''}</td>
       <td>${fmtTime(m.created_at)}</td>
-      <td>${m.active_signups} 場</td>
+      <td>${attendedN(m)} 場</td>
       <td><div class="actions">${actions}</div></td></tr>`;
   }).join('') : `<tr><td colspan="6" class="sub" style="text-align:center;padding:30px">沒有符合的人</td></tr>`;
 }
@@ -999,10 +1055,10 @@ async function exportMembers(btn){
   btn.disabled = true;
   try{
     if(!window.XLSX) await loadScript(CONFIG.xlsxLib);
-    const rows = [['社群暱稱','LINE 名稱','狀態','管理員','加入時間','接龍中場數'],
-      ...state.members.map(m=>[m.nickname, m.line_name||'', STATUS_LABEL[m.status], m.is_admin?'是':'', new Date(m.created_at).toLocaleString('zh-TW', { hour12:false }), m.active_signups])];
+    const rows = [['社群暱稱','LINE 名稱','狀態','管理員','加入時間',`已參加場數（${rangeLabel()}）`],
+      ...state.members.map(m=>[m.nickname, m.line_name||'', STATUS_LABEL[m.status], m.is_admin?'是':'', new Date(m.created_at).toLocaleString('zh-TW', { hour12:false }), attendedN(m)])];
     const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(rows);
-    ws['!cols'] = [14,18,8,6,18,10].map(w=>({ wch:w }));
+    ws['!cols'] = [14,18,8,6,18,24].map(w=>({ wch:w }));
     ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s:{r:0,c:0}, e:{r:rows.length-1, c:5} }) };
     XLSX.utils.book_append_sheet(wb, ws, '人員清單');
     XLSX.writeFile(wb, `agoodwayout_members_${todayKey}.xlsx`);   // 英文檔名：部分瀏覽器不支援中文下載檔名
@@ -1045,7 +1101,7 @@ function renderEvents(){
     const who = ev.proposer ? `<div class="sub">申請人：${esc(ev.proposer)}${ev.submittedAt ? `・${fmtTime(ev.submittedAt)}` : ''}</div>` : '';
     return `<tr${ev.date < todayKey ? ' class="adm-ended"' : ''}>
       <td>${fmtDate(ev.date)}<div class="sub">${esc(ev.time)}</div></td>
-      <td><div class="t">${ev.images.length ? '🖼 ' : ''}${esc(ev.title)}</div><div class="sub">${money(ev.price)}・${esc(ev.host)}</div>${review ? who : ''}</td>
+      <td><div class="t">${ev.images.length ? '🖼 ' : ''}${esc(ev.title)}</div><div class="sub">${priceLabel(ev)}・${esc(ev.host)}</div>${review ? who : ''}</td>
       <td><span class="chip" style="background:${c.color}">${c.name}</span></td>
       <td style="min-width:150px">${review ? `<div class="sub">名額 ${ev.capacity}・${ev.threshold} 人成團</div>` : progress(ev,i)}</td>
       <td><span class="badge ${review ? (ev.status==='pending' ? 'review' : 'rejected') : i.cls}">${review ? REVIEW_LABEL[ev.status] : i.status}</span>${ev.status==='rejected' && ev.reviewNote ? `<div class="sub" style="margin-top:4px">${esc(ev.reviewNote)}</div>` : ''}${ev.status==='cancelled' && ev.cancelReason ? `<div class="sub" style="margin-top:4px">${esc(ev.cancelReason)}</div>` : ''}</td>
@@ -1141,10 +1197,9 @@ function openReview(id){
         <dt>申請人</dt><dd>${esc(ev.proposer || '—')}${ev.proposerLine ? `<span class="sub">（LINE：${esc(ev.proposerLine)}）</span>` : ''}${ev.submittedAt ? `<div class="sub">送出：${fmtTime(ev.submittedAt)}</div>` : ''}</dd>
         <dt>日期</dt><dd>${fmtDate(ev.date)} ${esc(ev.time)}</dd>
         <dt>地點</dt><dd>${esc(ev.place)}</dd>
-        <dt>費用</dt><dd><b>${money(ev.price)}</b>${ev.priceNote?'・'+esc(ev.priceNote):''}</dd>
+        <dt>費用</dt><dd>${feeHtml(ev)}</dd>
         <dt>揪團人</dt><dd>${esc(ev.host)}</dd>
         <dt>人數</dt><dd>名額 ${ev.capacity}・${ev.threshold} 人成團${ev.waitMax ? `・候補 ${ev.waitMax}` : ''}</dd>
-        ${ev.options.length ? `<dt>方案</dt><dd>${ev.options.map(esc).join('<br>')}</dd>` : ''}
       </dl>
       ${galleryHtml(ev)}
     </div>
@@ -1185,7 +1240,7 @@ function openMyProposals(){
       ? `<button class="btn ghost sm" data-open="${ev.id}">查看</button>`
       : `<button class="btn ghost sm" data-propose="${ev.id}">${ev.status==='rejected' ? '修改後重新送出' : '修改'}</button><button class="btn danger sm" data-withdraw="${ev.id}">撤回</button>`;
     return `<li><div class="row">${st}<span class="t">${esc(ev.title)}</span></div>
-      <div class="sub">${fmtDate(ev.date)} ${esc(ev.time)}・${money(ev.price)}・名額 ${ev.capacity}・${ev.threshold} 人成團</div>
+      <div class="sub">${fmtDate(ev.date)} ${esc(ev.time)}・${priceLabel(ev)}・名額 ${ev.capacity}・${ev.threshold} 人成團</div>
       ${ev.reviewNote && ev.status!=='pending' ? `<div class="${ev.status==='rejected' ? 'reject-note' : 'callout info'}"><b>管理員的更改建議：</b>${esc(ev.reviewNote)}</div>` : ''}
       <div class="row">${acts}</div></li>`;
   };
@@ -1277,19 +1332,75 @@ async function openRoster(id){
   }
 }
 
+/* ---------- 共用表單元件（後台活動表單和社員自揪表單共用，行為和外觀一致） ---------- */
+// 一場：日期＋開始時間＋結束時間
+function sessionRowHtml(x, o = {}){
+  return `<div class="session-row" data-session>
+    <input class="input s-date" type="date" data-f="date" value="${esc(x.date||'')}" ${o.min ? `min="${o.min}"` : ''} aria-label="日期">
+    <input class="input" type="time" step="300" data-f="start" value="${esc(x.start||'')}" aria-label="開始時間">
+    <span class="to">～</span>
+    <input class="input" type="time" step="300" data-f="end" value="${esc(x.end||'')}" aria-label="結束時間">
+    <button type="button" class="row-rm" data-rowrm ${o.fixed ? 'disabled' : ''} aria-label="移除這一場">×</button>
+  </div>`;
+}
+// 一個方案：名稱＋價格
+function planRowHtml(x){
+  return `<div class="plan-row" data-plan>
+    <input class="input" data-f="name" maxlength="40" value="${esc(x.name)}" placeholder="方案名稱，例如：單堂體驗" aria-label="方案名稱">
+    <input class="input" type="number" min="0" step="10" data-f="price" value="${esc(x.price)}" placeholder="價格" aria-label="方案價格">
+    <button type="button" class="row-rm" data-rowrm aria-label="移除這個方案">×</button>
+  </div>`;
+}
+// 費用：無方案（一個價格）或有方案（每個方案各自的價格）
+function feeFieldsHtml(ev, propose){
+  const has = ev.plans.length > 0;
+  return `<div class="field full"><span>費用</span>
+      <div class="seg" style="max-width:360px">
+        <label><input type="radio" name="price_mode" value="single" data-pricemode ${has ? '' : 'checked'}><span>無方案（一個價格）</span></label>
+        <label><input type="radio" name="price_mode" value="plans" data-pricemode ${has ? 'checked' : ''}><span>有方案</span></label>
+      </div>
+      <div id="singlePrice" style="display:${has ? 'none' : 'flex'};align-items:center;gap:8px">
+        <input class="input" type="number" min="0" step="10" name="price" value="${ev.price}" style="max-width:180px" aria-label="${propose ? '每人費用' : '價格'}"><span class="sub">${propose ? '每人費用，' : ''}0＝免費</span></div>
+      <div id="planBox" class="${has ? '' : 'hidden'}">
+        <div class="row-list" id="planRows">${(has ? ev.plans : [{ name:'', price:'' }, { name:'', price:'' }]).map(planRowHtml).join('')}</div>
+        <button type="button" class="btn ghost sm" data-addplan style="margin-top:8px">＋ 加一個方案</button>
+        <div class="hint" style="margin-top:6px">社員接龍時要選一個方案；名單、Excel 和付款通知會用那個方案的價格。</div>
+      </div></div>
+    <label class="field full"><span>價格說明 <em>（選填）</em></span><input class="input" name="price_note" value="${esc(ev.priceNote)}" placeholder="${propose ? 'AA 制 / 含門票' : '含材料 / 含服務費'}"></label>`;
+}
+// 錯誤訊息：一次列出所有要修正的地方
+function showErrors(list){
+  const err = $('#fErr');
+  err.innerHTML = list.length === 1 ? esc(list[0]) : `請修正以下 ${list.length} 項：<ul>${list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+  err.scrollIntoView({ behavior:'smooth', block:'center' });
+}
+const SAVE_ERR = {
+  duplicate_session:'同一天、同一個開始時間已經有這個活動了，請改日期或時間',
+  date_passed:'日期已經過了，請選今天以後',
+  missing_time:'請填寫開始和結束時間',
+  bad_time_range:'結束時間要晚於開始時間',
+  bad_plan_price:'方案價格請填 0 以上的整數',
+  duplicate_plan:'方案名稱不能重複',
+  threshold_over_capacity:'開班門檻不能大於名額上限',
+  too_many_pending:'你已經有 5 個申請在審核中，請等審核完再送',
+  not_found:'這個申請已經審核過或被撤回了',
+};
+
 // propose＝社員自揪申請表單（類別固定「社員自揪」、不能設預約付款連結、不能一次建多場）
 function openEdit(id, copyFrom, propose){
   const blank = propose
-    ? { cat:'member', title:'', host:state.me?.nickname||'', date:'', time:'', place:'', price:0, priceNote:'', capacity:6, threshold:2, desc:'', booking:'', options:[], waitMax:0, images:[] }
-    : { cat:'host', title:'', host:'', date:todayKey, time:'14:00', place:'出走社社辦', price:1000, priceNote:'', capacity:8, threshold:4, desc:'', booking:'', options:[], waitMax:0, images:[] };
+    ? { cat:'member', title:'', host:state.me?.nickname||'', date:'', start:'', end:'', place:'', price:0, priceNote:'', capacity:6, threshold:2, desc:'', booking:'', plans:[], waitMax:0, images:[] }
+    : { cat:'host', title:'', host:'', date:todayKey, start:'14:00', end:'', place:'出走社社辦', price:1000, priceNote:'', capacity:8, threshold:4, desc:'', booking:'', plans:[], waitMax:0, images:[] };
   const src = id ? findEv(id) : copyFrom ? findEv(copyFrom) : null;
-  const ev = src ? { ...src, date: id ? src.date : '' } : blank;
+  // 複製：日期、時間沿用原活動（日期已過就改成今天）；和原活動同一天同時間會擋下，提醒改場次
+  const ev = src ? { ...src, date: id || src.date >= todayKey ? src.date : todayKey } : blank;
+  const dateMin = id && ev.date < todayKey ? '' : todayKey;   // 已經舉行過的活動照常可以編輯
   formImages = [...(ev.images||[])]; uploading = 0;
   const opt = Object.entries(CATS).map(([k,c])=>`<option value="${k}" ${ev.cat===k?'selected':''}>${c.name}</option>`).join('');
   const title = propose ? (id ? '修改自揪申請' : '我要自揪 🙌') : id ? (ev.status!=='open' ? '編輯自揪申請' : '編輯活動') : copyFrom ? '複製活動' : '新增活動';
   const intro = propose
     ? `<div class="callout info" style="margin-top:8px">📝<div><b>送出後由管理員審核</b>通過後才會出現在活動列表，結果會用出走社官方帳號的 LINE 通知你（需先加好友）。</div></div>`
-    : copyFrom ? '<div class="sub">已帶入原活動的內容，請選擇新的日期</div>'
+    : copyFrom ? '<div class="sub">已帶入原活動的內容。和原本同一天、同一個開始時間會無法儲存，請改成新的場次。</div>'
     : (id && ev.status!=='open') ? `<div class="sub">這是社員「${esc(ev.proposer)}」的自揪申請，請到「審核」給更改建議，再退回或通過。</div>` : '';
   openModal(`<div class="sheet-head"><h2>${title}</h2><button class="close" data-close aria-label="關閉">×</button>${intro}</div>
     <form class="sec" id="evForm" onsubmit="return false">
@@ -1297,17 +1408,15 @@ function openEdit(id, copyFrom, propose){
         ${propose ? '' : `<label class="field"><span>類別</span><select class="input" name="category">${opt}</select></label>`}
         <label class="field${propose ? ' full' : ''}"><span>${propose ? '揪團人（顯示名稱）' : '帶領 / 揪團人'}</span><input class="input" name="host_name" maxlength="40" value="${esc(ev.host)}"></label>
         <label class="field full"><span>活動名稱</span><input class="input" name="title" maxlength="80" value="${esc(ev.title)}" ${propose ? 'placeholder="例如：週末陽明山健行"' : ''}></label>
-        <label class="field"><span>日期</span><input class="input" type="date" name="event_date" ${propose ? `min="${todayKey}"` : ''} value="${esc(ev.date)}"></label>
-        <label class="field"><span>時間</span><input class="input" name="time_text" value="${esc(ev.time)}" placeholder="14:00–16:30"></label>
-        ${id || propose ? '' : `<div class="field full"><span>其他日期 <em>（同一份內容一次建立多場，選填）</em></span>
-          <div class="extra-dates" id="extraDates"><button type="button" class="btn ghost sm" data-adddate>＋ 加一個日期</button></div></div>`}
+        <div class="field full"><span>日期與時間 <em>（開始～結束）</em></span>
+          <div class="row-list" id="sessionList">${sessionRowHtml(ev, { fixed:true, min:dateMin })}</div>
+          ${id || propose ? '' : `<button type="button" class="btn ghost sm" data-adddate style="margin-top:8px">＋ 加一個日期</button>
+          <div class="hint" style="margin-top:6px">同一份內容一次建立多場，每一場可以設不同的日期和時間（同一天也可以有好幾場）。</div>`}</div>
         <label class="field full"><span>地點</span><input class="input" name="place" value="${esc(ev.place)}"></label>
-        <label class="field"><span>${propose ? '每人費用' : '價格'}（0 = 免費）</span><input class="input" type="number" min="0" step="10" name="price" value="${ev.price}"></label>
-        <label class="field"><span>價格說明</span><input class="input" name="price_note" value="${esc(ev.priceNote)}" placeholder="${propose ? 'AA 制 / 含門票' : '含材料 / 含服務費'}"></label>
+        ${feeFieldsHtml(ev, propose)}
         <label class="field"><span>名額上限</span><input class="input" type="number" min="1" name="capacity" value="${ev.capacity}"></label>
         <label class="field"><span>開班門檻 <em>（幾人成團）</em></span><input class="input" type="number" min="1" name="threshold" value="${ev.threshold}"></label>
         <label class="field"><span>候補人數 <em>（0＝不開放候補）</em></span><input class="input" type="number" min="0" max="20" name="wait_max" value="${ev.waitMax}"></label>
-        <label class="field full"><span>方案選項 <em>（一行一個，留空＝不用選）</em></span><textarea class="input" rows="2" name="options" placeholder="例如：&#10;小油畫體驗（$1,450）&#10;長期學習（$1,300）">${esc(ev.options.join('\n'))}</textarea></label>
         ${propose ? '' : `<label class="field full"><span>預約付款連結 <em>（成團後顯示給接龍的人）</em></span><input class="input" name="booking_url" value="${esc(ev.booking)}" placeholder="https://agoodwayout.simplybook.asia/…"></label>`}
         <label class="field full"><span>活動介紹</span><textarea class="input" rows="6" name="description" placeholder="${propose ? '活動內容、集合方式、要帶什麼、怎麼付款…' : ''}">${esc(ev.desc)}</textarea></label>
         <div class="field full"><span>活動圖片 <em>（最多 3 張，第一張當封面；會自動縮小）</em></span>
@@ -1323,29 +1432,62 @@ function openEdit(id, copyFrom, propose){
   $('#imgFile').onchange = (e)=>{ addImages(e.target.files); e.target.value = ''; };
 }
 
-// 讀表單 → 檢查 → 回傳活動內容（有錯回傳 null 並顯示）
-function readEventForm(propose){
+// 讀表單 → 檢查（所有錯誤一次列出）→ 回傳活動內容；有錯回傳 null
+function readEventForm(propose, id){
   const fd = new FormData($('#evForm'));
   const a = Object.fromEntries(fd.entries());
-  const dates = fd.getAll('extra_date').filter(Boolean);
-  delete a.extra_date;
-  ['price','capacity','threshold','wait_max'].forEach(k=>a[k]=Number(a[k]));
+  const usePlans = a.price_mode === 'plans';
+  delete a.price_mode;
+  const val = (row, f)=>row.querySelector(`[data-f="${f}"]`).value.trim();
+  const sessions = [...document.querySelectorAll('#sessionList [data-session]')].map(r=>({ date:val(r,'date'), start:val(r,'start'), end:val(r,'end') }));
+  const first = sessions[0];
+  a.event_date = first.date; a.start_time = first.start; a.end_time = first.end;
+  ['capacity','threshold','wait_max'].forEach(k=>a[k]=Number(a[k]));
+  a.price = usePlans ? 0 : Number(a.price);
+  a.plans = usePlans
+    ? [...document.querySelectorAll('#planRows [data-plan]')].map(r=>({ name:val(r,'name'), price:val(r,'price') })).filter(x=>x.name || x.price !== '')
+    : null;
   a.images = [...formImages];
-  const err = $('#fErr');
-  const bad = (m)=>{ err.textContent = m; err.scrollIntoView({behavior:'smooth', block:'center'}); return null; };
-  if(uploading) return bad('圖片還在上傳中，請稍候');
-  if(!a.title.trim() || !a.host_name.trim() || !a.event_date) return bad(`請填寫名稱、${propose ? '揪團人' : '帶領人'}與日期`);
-  if(propose && a.event_date < todayKey) return bad('日期已經過了，請選今天以後');
-  if(!(a.price>=0)) return bad('價格請填 0 以上');
-  if(!(a.capacity>=1) || !(a.threshold>=1)) return bad('名額與門檻至少要 1');
-  if(a.threshold > a.capacity) return bad('開班門檻不能大於名額上限');
-  if(!(a.wait_max>=0 && a.wait_max<=20)) return bad('候補人數請填 0～20');
-  if(a.booking_url && !/^https?:\/\//.test(a.booking_url.trim())) return bad('預約付款連結要以 https:// 開頭');
-  return { a, dates };
+
+  const errs = [];
+  if(uploading) errs.push('圖片還在上傳中，請稍候');
+  if(!a.title.trim()) errs.push('請填寫活動名稱');
+  if(!a.host_name.trim()) errs.push(`請填寫${propose ? '揪團人' : '帶領人'}`);
+  const orig = id ? findEv(id) : null;
+  sessions.forEach((x, k)=>{
+    const who = sessions.length > 1 ? `第 ${k+1} 場：` : '';
+    if(!x.date) errs.push(`${who}請選擇日期`);
+    else if(x.date < todayKey && !(orig && x.date === orig.date)) errs.push(`${who}日期已經過了，請選今天以後`);
+    if(!x.start || !x.end) errs.push(`${who}請填寫開始和結束時間`);
+    else if(x.end <= x.start) errs.push(`${who}結束時間要晚於開始時間`);
+  });
+  // 同一個活動名稱，同一天、同一個開始時間只能有一場
+  const title = a.title.trim(), seen = new Set();
+  sessions.forEach(x=>{
+    if(!x.date || !x.start) return;
+    const key = `${x.date} ${x.start}`;
+    const clash = seen.has(key) || [...state.events, ...state.myProposals].some(e=>e.id!==id && (e.status==='open' || e.status==='pending') && e.title===title && e.date===x.date && e.start===x.start);
+    if(clash) errs.push(`${fmtDate(x.date)} ${x.start} 已經有一場「${title}」，請改日期或時間`);
+    seen.add(key);
+  });
+  if(usePlans){
+    if(!a.plans.length) errs.push('選了「有方案」，請至少填一個方案');
+    if(a.plans.some(x=>!x.name)) errs.push('每個方案都要填名稱');
+    if(a.plans.some(x=>x.price === '' || !Number.isInteger(Number(x.price)) || Number(x.price) < 0)) errs.push('每個方案都要填價格（0 以上的整數）');
+    if(new Set(a.plans.map(x=>x.name)).size !== a.plans.length) errs.push('方案名稱不能重複');
+    a.plans = a.plans.map(x=>({ name:x.name, price:Number(x.price) }));
+  }else if(!Number.isInteger(a.price) || a.price < 0) errs.push('費用請填 0 以上的整數');
+  if(!(a.capacity>=1) || !(a.threshold>=1)) errs.push('名額與門檻至少要 1');
+  else if(a.threshold > a.capacity) errs.push('開班門檻不能大於名額上限');
+  if(!(a.wait_max>=0 && a.wait_max<=20)) errs.push('候補人數請填 0～20');
+  if(a.booking_url && !/^https?:\/\//.test(a.booking_url.trim())) errs.push('預約付款連結要以 https:// 開頭');
+  if(errs.length){ showErrors(errs); return null; }
+  $('#fErr').innerHTML = '';
+  return { a, dates: sessions.slice(1).map(x=>({ date:x.date, start_time:x.start, end_time:x.end })) };
 }
 
 async function saveEvent(id, btn){
-  const f = readEventForm(false); if(!f) return;
+  const f = readEventForm(false, id || null); if(!f) return;
   btn.disabled = true;
   try{
     const r = await api('admin_save_activity', { id: id || null, activity: f.a, dates: f.dates });
@@ -1356,12 +1498,12 @@ async function saveEvent(id, btn){
     toast(id ? '已更新活動' : r.created > 1 ? `已新增 ${r.created} 場活動` : '已新增活動，社員頁面立即看得到');
   }catch(e){
     btn.disabled = false;
-    if(e.status!==401) $('#fErr').textContent = '儲存失敗：' + e.code;
+    if(e.status!==401) showErrors([SAVE_ERR[e.code] || '儲存失敗：' + e.code]);
   }
 }
 
 async function sendProposal(id, btn){
-  const f = readEventForm(true); if(!f) return;
+  const f = readEventForm(true, id || null); if(!f) return;
   btn.disabled = true;
   try{
     await api('propose_activity', { id: id || null, activity: f.a });
@@ -1370,10 +1512,7 @@ async function sendProposal(id, btn){
   }catch(e){
     btn.disabled = false;
     if(e.status===401) return;
-    $('#fErr').textContent = e.code==='too_many_pending' ? '你已經有 5 個申請在審核中，請等審核完再送'
-      : e.code==='date_passed' ? '日期已經過了，請選今天以後'
-      : e.code==='not_found' ? '這個申請已經審核過或被撤回了'
-      : '送出失敗：' + e.code;
+    showErrors([SAVE_ERR[e.code] || '送出失敗：' + e.code]);
   }
 }
 
@@ -1383,7 +1522,7 @@ function openExport(){
   const up = state.events.filter(e=>e.status==='open' && e.date >= todayKey).length;
   const all = state.events.filter(e=>e.status==='open').length;
   openModal(`<div class="sheet-head"><h2>下載 Excel</h2><button class="close" data-close aria-label="關閉">×</button>
-      <div class="sub">檔案有兩個分頁：「活動總表」一場一列，「接龍名單」一人一列（含 LINE 名稱、方案、備註、已付款）。</div></div>
+      <div class="sub">檔案有兩個分頁：「活動總表」一場一列（含活動總收入），「接龍名單」一人一列（含 LINE 名稱、方案、金額、備註、已付款）。</div></div>
     <div class="sec">
       <div class="field"><span>範圍</span>
         <div class="seg">
@@ -1411,16 +1550,19 @@ async function doExport(btn){
     const by = {};
     signups.forEach(s=>{ (by[s.activity_id] ||= []).push(s); });
     const wk = (d)=>WEEK[parseD(d).getDay()];
-    const sheet1 = [['日期','星期','時間','類別','活動名稱','帶領 / 揪團人','地點','費用','價格說明','名額','開班門檻','候補上限','正取人數','候補人數','已付款','狀態','方案','預約付款連結']];
-    const sheet2 = [['日期','活動名稱','順序','正取 / 候補','社群暱稱','LINE 名稱','方案','給管理員的備註','已付款','接龍時間','遞補時間']];
+    // 活動總收入＝已付款的正取，各自方案的金額加總
+    const sheet1 = [['日期','星期','時間','類別','活動名稱','帶領 / 揪團人','地點','費用','價格說明','名額','開班門檻','候補上限','正取人數','候補人數','已付款','活動總收入','狀態','方案']];
+    const sheet2 = [['日期','活動名稱','順序','正取 / 候補','社群暱稱','LINE 名稱','方案','金額','給管理員的備註','已付款','接龍時間','遞補時間']];
     evs.forEach(ev=>{
       const rs = by[ev.id] || [], i = info(ev);
       const main = rs.slice(0, ev.capacity), wait = rs.slice(ev.capacity);
-      sheet1.push([ev.date, wk(ev.date), ev.time, CATS[ev.cat].name, ev.title, ev.host, ev.place, ev.price, ev.priceNote, ev.capacity, ev.threshold, ev.waitMax,
-        main.length, wait.length, main.filter(s=>s.paid).length, i.status, ev.options.join(' / '), ev.booking]);
+      const paid = main.filter(s=>s.paid);
+      sheet1.push([ev.date, wk(ev.date), ev.time, CATS[ev.cat].name, ev.title, ev.host, ev.place, ev.plans.length ? '依方案' : ev.price, ev.priceNote, ev.capacity, ev.threshold, ev.waitMax,
+        main.length, wait.length, paid.length, paid.reduce((t,s)=>t + planPrice(ev, s.option), 0), i.status,
+        ev.plans.map(x=>`${x.name} $${x.price.toLocaleString('en-US')}`).join(' / ')]);
       rs.forEach((s,k)=>{
         const w = k >= ev.capacity;
-        sheet2.push([ev.date, ev.title, w ? k - ev.capacity + 1 : k + 1, w ? '候補' : '正取', s.nickname||'', s.line_name||'', s.option||'', s.note||'', w ? '' : (s.paid ? '是' : '否'), new Date(s.created_at).toLocaleString('zh-TW', { hour12:false }), s.promoted_at && !w ? new Date(s.promoted_at).toLocaleString('zh-TW', { hour12:false }) : '']);
+        sheet2.push([ev.date, ev.title, w ? k - ev.capacity + 1 : k + 1, w ? '候補' : '正取', s.nickname||'', s.line_name||'', s.option||'', planPrice(ev, s.option), s.note||'', w ? '' : (s.paid ? '是' : '否'), new Date(s.created_at).toLocaleString('zh-TW', { hour12:false }), s.promoted_at && !w ? new Date(s.promoted_at).toLocaleString('zh-TW', { hour12:false }) : '']);
       });
     });
     const wb = XLSX.utils.book_new();
@@ -1431,8 +1573,8 @@ async function doExport(btn){
       ws['!freeze'] = { xSplit:0, ySplit:1 };
       XLSX.utils.book_append_sheet(wb, ws, name);
     };
-    add(sheet1, '活動總表', [11,5,12,10,28,14,18,8,14,6,8,8,8,8,7,18,24,30]);
-    add(sheet2, '接龍名單', [11,28,6,10,12,16,20,24,7,18,18]);
+    add(sheet1, '活動總表', [11,5,12,10,28,14,18,8,14,6,8,8,8,8,7,10,18,40]);
+    add(sheet2, '接龍名單', [11,28,6,10,12,16,20,8,24,7,18,18]);
     XLSX.writeFile(wb, `agoodwayout_activities_${todayKey}.xlsx`);   // 英文檔名：部分瀏覽器不支援中文下載檔名
     closeModal(); toast(`已下載 ${evs.length} 場活動、${signups.length} 筆接龍`);
   }catch(e){
@@ -1459,7 +1601,7 @@ function closeModal(force){
 
 /* ---------- 事件 ---------- */
 document.addEventListener('click', async e=>{
-  const t = e.target.closest('[data-showended],[data-openext],[data-dodel],[data-flop],[data-doflop],[data-efilter],[data-review],[data-decide],[data-propose],[data-withdraw],[data-sendprop],[data-imgadd],[data-imgrm],[data-doexport],[data-paid],[data-copy],[data-adddate],[data-view],[data-mfilter],[data-mset],[data-madmin],[data-recheck],[data-day],[data-dayclear],[data-mode],[data-cat],[data-open],[data-close],[data-overlay],[data-join],[data-roster],[data-rm],[data-edit],[data-save],[data-del],[data-editnick],[data-savenick]');
+  const t = e.target.closest('[data-rangereset],[data-pricemode],[data-addplan],[data-rowrm],[data-showended],[data-openext],[data-dodel],[data-flop],[data-doflop],[data-efilter],[data-review],[data-decide],[data-propose],[data-withdraw],[data-sendprop],[data-imgadd],[data-imgrm],[data-doexport],[data-paid],[data-copy],[data-adddate],[data-view],[data-mfilter],[data-mset],[data-madmin],[data-recheck],[data-day],[data-dayclear],[data-mode],[data-cat],[data-open],[data-close],[data-overlay],[data-join],[data-roster],[data-rm],[data-edit],[data-save],[data-del],[data-editnick],[data-savenick]');
   if(!t) return;
   const d = t.dataset;
   if(d.overlay!==undefined && e.target!==t) return;
@@ -1486,10 +1628,23 @@ document.addEventListener('click', async e=>{
   }
   else if(d.copy) openEdit(null, d.copy);
   else if(d.adddate!==undefined){
-    const inp = document.createElement('input');
-    inp.type = 'date'; inp.name = 'extra_date'; inp.className = 'input';
-    t.before(inp); inp.focus();
+    // 新的一場：時間先帶入第一場的時間，日期自己選
+    const first = document.querySelector('#sessionList [data-session]');
+    const v = (f)=>first?.querySelector(`[data-f="${f}"]`).value || '';
+    $('#sessionList').insertAdjacentHTML('beforeend', sessionRowHtml({ date:'', start:v('start'), end:v('end') }, { min:todayKey }));
+    $('#sessionList').lastElementChild.querySelector('[data-f="date"]').focus();
   }
+  else if(d.addplan!==undefined){
+    $('#planRows').insertAdjacentHTML('beforeend', planRowHtml({ name:'', price:'' }));
+    $('#planRows').lastElementChild.querySelector('[data-f="name"]').focus();
+  }
+  else if(d.rowrm!==undefined) t.closest('[data-session],[data-plan]')?.remove();
+  else if(d.pricemode!==undefined){
+    const plans = t.value === 'plans';
+    $('#planBox').classList.toggle('hidden', !plans);
+    $('#singlePrice').style.display = plans ? 'none' : 'flex';
+  }
+  else if(d.rangereset!==undefined){ ui.range = { fy:'', fm:'', ty:'', tm:'' }; renderMembers(); }
   else if(d.view){ prefs.view = d.view; savePrefs(); renderMember(); }
   else if(d.mfilter){ ui.mfilter=d.mfilter; renderMembers(); }
   else if(d.mset || d.madmin){
@@ -1536,6 +1691,14 @@ document.addEventListener('click', async e=>{
   else if(d.doflop) doFlop(d.doflop, t);
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
+// 人員清單：已參加場數的期間（年、月下拉選單）
+document.addEventListener('change', e=>{
+  const k = e.target.dataset?.range; if(!k) return;
+  ui.range[k] = e.target.value;
+  if(k === 'fy' && !e.target.value) ui.range.fm = '';
+  if(k === 'ty' && !e.target.value) ui.range.tm = '';
+  renderMembers();
+});
 
 $('#hideHowto').onclick = ()=>{ prefs.hideHowto=true; savePrefs(); renderMember(); };
 $('#prevM').onclick = ()=>{ let [y,m]=ui.ym; m--; if(m<0){m=11;y--;} ui.ym=[y,m]; ui.day=null; renderMember(); scrollToMonth(); };

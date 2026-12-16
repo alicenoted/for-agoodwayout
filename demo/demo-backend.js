@@ -54,36 +54,48 @@
       { id: 'm-3', line: 'U-3', line_name: 'Yuki',       nickname: 'Yuki', is_admin: false, status: 'approved', created_at: iso(60 * 24 * 12) },
       { id: 'm-4', line: 'U-4', line_name: '阿哲',       nickname: '阿哲', is_admin: false, status: 'approved', created_at: iso(60 * 24 * 6) },
     ];
-    const A = (id, category, title, host_name, d, time_text, place, price, price_note, capacity, threshold, description, more = {}) =>
-      ({ id, category, title, host_name, event_date: dayAfter(d), time_text, place, price, price_note, capacity, threshold, description,
-         booking_url: null, options: null, wait_max: 0, images: [], status: 'open', created_by: 'm-admin', review_note: null,
-         reached_notified_at: null, created_at: iso(60 * 24 * 10), ...more });
+    // time：'14:00–16:30'（開始–結束）
+    const A = (id, category, title, host_name, d, time, place, price, price_note, capacity, threshold, description, more = {}) => {
+      const [start_time, end_time] = time.split('–');
+      const a = { id, category, title, host_name, event_date: dayAfter(d), start_time, end_time, time_text: time, place, price, price_note, capacity, threshold, description,
+         booking_url: null, plans: null, options: null, wait_max: 0, images: [], status: 'open', created_by: 'm-admin', review_note: null,
+         reached_notified_at: null, created_at: iso(60 * 24 * 10), ...more };
+      if (a.plans) { a.options = a.plans.map((x) => x.name).join('\n'); a.price = Math.min(...a.plans.map((x) => x.price)); }
+      return a;
+    };
     const activities = [
       A('a-1', 'host',   '秋冬香氛調香課｜木質調擴香石', '香氛老師 Yen', 3,  '14:00–16:30', '出走社社辦', 1500, '含材料', 8, 4,
         '用雪松、檀香與一點橙花，調出屬於自己的秋冬氣味。\n每人完成一顆擴香石＋10ml 精油瓶。',
         { images: ['seed:aroma', 'seed:aroma2'], booking_url: 'https://agoodwayout.simplybook.asia/' }),
-      A('a-2', 'member', '週五電影夜',                   '阿哲', 5,  '19:30',       '信義區影城', 0,    '票價自付', 6, 3, '看完找間咖啡廳聊聊心得，想來就 +1。', { created_by: 'm-4' }),
+      A('a-2', 'member', '週五電影夜',                   '阿哲', 5,  '19:30–22:00',       '信義區影城', 0,    '票價自付', 6, 3, '看完找間咖啡廳聊聊心得，想來就 +1。', { created_by: 'm-4' }),
       A('a-3', 'select', '旅行寫作講座：把出走寫成故事', '合作講者 林小路', 8, '14:00–16:00', '合作場地・中山區', 1200, '含一杯飲品', 20, 10, '講者分享十年旅行寫作經驗。'),
       A('a-4', 'host',   '編織課｜冬日圍巾起針班',       '編織老師 Rita', 10, '14:00–17:00', '出走社社辦', 1800, '含毛線、棒針', 4, 2,
         '從起針到收針，三小時織出圍巾的第一段。',
-        { images: ['seed:knit'], wait_max: 2, options: '單堂體驗（$1,800）\n三堂套組（$1,600／堂）', booking_url: 'https://agoodwayout.simplybook.asia/' }),
-      A('a-5', 'social', '月底聚餐｜麻辣鍋之夜',         '出走社',       14, '18:30',       '東區・麻辣鍋', 680, '含服務費 $50', 12, 6, '月底一起吃鍋聊天！新朋友非常歡迎。'),
+        { images: ['seed:knit'], wait_max: 2, plans: [{ name: '單堂體驗', price: 1800 }, { name: '三堂套組（每堂）', price: 1600 }], booking_url: 'https://agoodwayout.simplybook.asia/' }),
+      A('a-5', 'social', '月底聚餐｜麻辣鍋之夜',         '出走社',       14, '18:30–21:00',       '東區・麻辣鍋', 680, '含服務費 $50', 12, 6, '月底一起吃鍋聊天！新朋友非常歡迎。'),
       A('a-8', 'host',   '陶藝體驗｜手捏小碗',         '陶藝老師 Ken', 4,  '10:00–12:00', '出走社社辦', 1200, '含燒製', 8, 4, '捏一個自己的小碗，燒好後寄給你。'),
       A('a-6', 'select', '植物染手帕工作坊',             '合作工作室 染日', 17, '13:30–16:30', '合作工作室・大稻埕', 1600, '含材料', 12, 6, '用洋蔥皮與薯榔染出暖色系手帕。'),
       // 一筆等待管理員審核的社員自揪
       A('a-7', 'member', '週日陽明山健行（擎天崗大草原）', '小美', 12, '09:00–14:00', '捷運劍潭站 2 號出口集合', 0, 'AA 制，公車自付', 8, 3,
         '輕鬆路線約 3 小時，適合第一次爬山的人。\n請穿好走的鞋、帶水和午餐。下雨就改期。',
         { status: 'pending', created_by: 'm-1', images: ['seed:hike', 'seed:hike2'], created_at: iso(90) }),
+      // 已經舉行過的活動：人員清單的「已參加場數」用（成團＋正取＋已付款才算）
+      A('a-p1', 'host',   '春季押花書籤課', '押花老師 Ivy', -40, '14:00–16:00', '出走社社辦', 900, '含材料', 6, 3, '已舉行的示範活動。'),
+      A('a-p2', 'social', '夏日河濱野餐',   '出走社',       -75, '16:00–19:00', '大稻埕碼頭', 300, '食物分攤', 10, 4, '已舉行的示範活動（沒有成團）。'),
+      A('a-p3', 'select', '城市散步｜老屋巡禮', '合作講者 小路', -200, '09:30–12:00', '迪化街', 500, null, 8, 2, '已舉行的示範活動。'),
     ];
     const S = (activity_id, member_id, minsAgo, extra = {}) => ({ id: uid('s'), activity_id, member_id, created_at: iso(minsAgo), cancelled_at: null, option: null, note: null, paid: false, ...extra });
     const signups = [
       S('a-1', 'm-1', 3000), S('a-1', 'm-2', 2500, { note: '可能會晚 10 分鐘' }), S('a-1', 'm-3', 2000),   // 差 1 人成團：適合體驗「關鍵一票」＋成團通知
       S('a-2', 'm-4', 1500), S('a-2', 'm-1', 1200),                                                     // 差 1 人成團
       S('a-3', 'm-2', 900),  S('a-3', 'm-3', 800),
-      S('a-4', 'm-1', 1000, { option: '單堂體驗（$1,800）', paid: true }), S('a-4', 'm-2', 950, { option: '三堂套組（$1,600／堂）' }),
-      S('a-4', 'm-3', 900, { option: '單堂體驗（$1,800）' }), S('a-4', 'm-4', 850, { option: '單堂體驗（$1,800）' }),   // 已滿團，可排候補
+      S('a-4', 'm-1', 1000, { option: '單堂體驗', paid: true }), S('a-4', 'm-2', 950, { option: '三堂套組（每堂）', paid: true }),
+      S('a-4', 'm-3', 900, { option: '單堂體驗' }), S('a-4', 'm-4', 850, { option: '單堂體驗' }),   // 已滿團，可排候補
       S('a-8', 'm-3', 1100),                                                                            // 4 天後、只有 1 人：每日排程會提醒「即將流標」
       S('a-5', 'm-1', 700),  S('a-5', 'm-2', 600), S('a-5', 'm-3', 500), S('a-5', 'm-4', 400), S('a-5', 'm-admin', 300),
+      S('a-p1', 'm-1', 60 * 24 * 50, { paid: true }), S('a-p1', 'm-2', 60 * 24 * 49, { paid: true }), S('a-p1', 'm-3', 60 * 24 * 48),   // 成團：小美、芋圓有付款
+      S('a-p2', 'm-1', 60 * 24 * 80, { paid: true }),                                                  // 沒成團：不算
+      S('a-p3', 'm-1', 60 * 24 * 210, { paid: true }), S('a-p3', 'm-4', 60 * 24 * 209, { paid: true }),   // 成團
     ];
     // 已經成團的活動視為「已通知過」
     activities.forEach((a) => {
@@ -96,11 +108,11 @@
       id: uid('n'), to: 'm-admin', at: iso(90),
       text: `🙋【自揪申請待審核】週日陽明山健行（擎天崗大草原）\n${when(activities[6])}\n申請人：小美\n請到後台「活動管理 → 待審核」審核\n${LIFF_URL}?page=review`,
     }];
-    return { v: 2, members, activities, signups, about, notices };
+    return { v: 3, members, activities, signups, about, notices };
   }
 
   function load() {
-    try { const raw = localStorage.getItem(KEY); if (raw) { const db = JSON.parse(raw); if (db.v === 2) return db; } } catch (e) {}
+    try { const raw = localStorage.getItem(KEY); if (raw) { const db = JSON.parse(raw); if (db.v === 3) return db; } } catch (e) {}
     const db = seed();   // 沒有資料，或是舊版體驗模式的資料 → 重新建立
     save(db);
     return db;
@@ -124,8 +136,13 @@
   function extUrl(u){
     try{ const x = new URL(u); x.searchParams.set('openExternalBrowser', '1'); return x.toString(); }catch(e){ return u; }
   }
-  function payText(a) {
-    const price = a.price ? `$${Number(a.price).toLocaleString('en-US')}${a.price_note ? `（${a.price_note}）` : ''}` : '免費';
+  const fmtMoney = (n) => (n ? `$${Number(n).toLocaleString('en-US')}` : '免費');
+  function payText(a, option) {
+    const note = a.price_note ? `（${a.price_note}）` : '';
+    const plan = (a.plans || []).find((p) => p.name === option);
+    const price = plan ? `${fmtMoney(plan.price)}${note}・方案：${plan.name}`
+      : a.plans?.length ? a.plans.map((p) => `${p.name} ${fmtMoney(p.price)}`).join('／') + note
+      : `${fmtMoney(a.price)}${note}`;
     const how = a.booking_url ? `請在活動前 7 天完成預約付款：\n${extUrl(a.booking_url)}`
       : a.category === 'member' ? '付款方式請留意揪團人在 LINE 社群的說明。'
       : '管理員會在 LINE 社群公告付款方式，請留意訊息。';
@@ -137,7 +154,7 @@
     maybeNotifyReached(db, a);
     if (before) {   // 已經成團後才接龍：通知這個人付款
       const list = listOf(db, a.id), idx = list.findIndex((s) => s.member_id === memberId);
-      if (idx >= 0 && idx < a.capacity) pushLine(db, [memberId], `🎉【接龍成功・請付款】${a.title}\n${when(a)}\n這場已經成團，你是正取第 ${idx + 1} 位。\n${payText(a)}\n\n活動頁：${evLink(a.id)}`);
+      if (idx >= 0 && idx < a.capacity) pushLine(db, [memberId], `🎉【接龍成功・請付款】${a.title}\n${when(a)}\n這場已經成團，你是正取第 ${idx + 1} 位。\n${payText(a, list[idx].option)}\n\n活動頁：${evLink(a.id)}`);
     }
     const n = listOf(db, a.id).length;
     if (!a.full_notified_at && n >= a.capacity) {
@@ -184,12 +201,11 @@
     const list = active(db).filter((s) => s.activity_id === a.id).sort((x, y) => x.created_at.localeCompare(y.created_at));
     if (a.status !== 'open' || a.reached_notified_at || list.length < a.threshold) return;
     a.reached_notified_at = new Date().toISOString();
-    const price = a.price ? `$${Number(a.price).toLocaleString('en-US')}${a.price_note ? `（${a.price_note}）` : ''}` : '免費';
-    const pay = a.booking_url ? `請在活動前 7 天完成預約付款：\n${extUrl(a.booking_url)}`
-      : a.category === 'member' ? '付款方式請留意揪團人在 LINE 社群的說明。'
-      : '管理員會在 LINE 社群公告付款方式，請留意訊息。';
-    pushLine(db, list.slice(0, a.capacity).map((s) => s.member_id),
-      `🎉【成團通知】${a.title}\n${when(a)}\n已達 ${a.threshold} 人開班門檻，活動確定舉行！\n費用：${price}\n${pay}\n\n活動頁：${evLink(a.id)}`);
+    // 依選的方案分開發，每個人看到自己方案的價格
+    const byOption = new Map();
+    list.slice(0, a.capacity).forEach((s) => { const k = s.option || ''; byOption.set(k, [...(byOption.get(k) || []), s.member_id]); });
+    byOption.forEach((ids, opt) => pushLine(db, ids,
+      `🎉【成團通知】${a.title}\n${when(a)}\n已達 ${a.threshold} 人開班門檻，活動確定舉行！\n${payText(a, opt)}\n\n活動頁：${evLink(a.id)}`));
     pushLine(db, adminIds(db),
       `✅【成團】${a.title}\n${when(a)}・目前 ${list.length}／${a.capacity} 人（門檻 ${a.threshold} 人）\n` +
       (a.booking_url ? '團員已收到預約付款通知。' : '這場沒有預約付款連結，請到 LINE 社群公告付款方式。') + `\n每天早上 9:00 的「每日提醒」會列出還沒付款的人。\n${evLink(a.id)}`);
@@ -206,19 +222,48 @@
   function requireApproved(m) { requireMember(m); if (m.status !== 'approved') throw new ApiError(403, m.status); return m; }
   function requireAdmin(m) { requireApproved(m); if (!m.is_admin) throw new ApiError(403, 'not_admin'); return m; }
 
-  function cleanOptions(v) {
-    if (typeof v !== 'string') return null;
-    const list = v.split(/\r?\n/).map((x) => x.trim().slice(0, 40)).filter(Boolean).slice(0, 10);
-    return list.length ? list.join('\n') : null;
+  function cleanPlans(v) {
+    if (v === undefined || v === null) return null;
+    if (!Array.isArray(v)) throw new ApiError(400, 'bad_plans');
+    const out = [];
+    v.slice(0, 10).forEach((p) => {
+      const name = String(p?.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (!name) return;
+      const price = Number(p?.price);
+      if (!Number.isInteger(price) || price < 0) throw new ApiError(400, 'bad_plan_price');
+      if (out.some((x) => x.name === name)) throw new ApiError(400, 'duplicate_plan');
+      out.push({ name, price });
+    });
+    return out.length ? out : null;
+  }
+  const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+  function cleanSession(date, start, end) {
+    const event_date = typeof date === 'string' ? date.trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(event_date)) throw new ApiError(400, 'bad_date');
+    const t = (v) => { const x = typeof v === 'string' ? v.trim() : ''; if (x && !HHMM.test(x)) throw new ApiError(400, 'bad_time'); return x || null; };
+    const start_time = t(start), end_time = t(end);
+    if (!start_time || !end_time) throw new ApiError(400, 'missing_time');
+    if (end_time <= start_time) throw new ApiError(400, 'bad_time_range');
+    return { event_date, start_time, end_time, time_text: `${start_time}–${end_time}` };
+  }
+  // 同一個活動名稱，同一天、同一個開始時間只能有一場（上架中或待審核的）
+  function assertNoDuplicate(db, title, sessions, excludeId) {
+    const keys = sessions.map((x) => `${x.event_date} ${x.start_time}`);
+    if (new Set(keys).size !== keys.length) throw new ApiError(409, 'duplicate_session');
+    if (db.activities.some((r) => r.id !== excludeId && r.title === title && ['open', 'pending'].includes(r.status) && keys.includes(`${r.event_date} ${r.start_time}`)))
+      throw new ApiError(409, 'duplicate_session');
   }
   function cleanActivity(a) {
     const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    const int = (v) => (Number.isInteger(Number(v)) ? Number(v) : NaN);
+    const plans = cleanPlans(a.plans);
     const out = {
-      category: str(a.category), title: str(a.title), host_name: str(a.host_name), event_date: str(a.event_date),
-      time_text: str(a.time_text, 50) || null, place: str(a.place) || null, price: Number(a.price ?? 0),
+      category: str(a.category), title: str(a.title), host_name: str(a.host_name),
+      ...cleanSession(a.event_date, a.start_time, a.end_time),
+      place: str(a.place) || null, price: plans ? Math.min(...plans.map((x) => x.price)) : int(a.price ?? 0),
       price_note: str(a.price_note) || null, capacity: Number(a.capacity), threshold: Number(a.threshold),
       description: str(a.description, 4000) || null, booking_url: str(a.booking_url, 500) || null,
-      options: cleanOptions(a.options), wait_max: Number(a.wait_max ?? 0),
+      plans, options: plans ? plans.map((x) => x.name).join('\n') : null, wait_max: Number(a.wait_max ?? 0),
       images: Array.isArray(a.images) ? [...new Set(a.images.map(String))] : [],
     };
     if (out.images.length > 3) throw new ApiError(400, 'bad_images');
@@ -226,7 +271,6 @@
     if (!(out.wait_max >= 0 && out.wait_max <= 20)) throw new ApiError(400, 'bad_wait_max');
     if (!['host', 'select', 'member', 'social'].includes(out.category)) throw new ApiError(400, 'bad_category');
     if (!out.title || !out.host_name) throw new ApiError(400, 'missing_fields');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(out.event_date)) throw new ApiError(400, 'bad_date');
     if (!(out.price >= 0)) throw new ApiError(400, 'bad_price');
     if (!(out.capacity >= 1) || !(out.threshold >= 1)) throw new ApiError(400, 'bad_numbers');
     if (out.threshold > out.capacity) throw new ApiError(400, 'threshold_over_capacity');
@@ -269,7 +313,7 @@
         const ids = new Set(acts.filter((a) => a.status === 'open' || a.status === 'cancelled').map((a) => a.id));
         result = {
           activities: acts.map((a) => activityOut(db, a, me)),
-          myProposals: me.is_admin ? [] : db.activities.filter((a) => a.created_by === me.id && ['pending', 'rejected'].includes(a.status))
+          myProposals: db.activities.filter((a) => a.created_by === me.id && ['pending', 'rejected'].includes(a.status))
             .sort((a, b) => b.created_at.localeCompare(a.created_at)).map((a) => activityOut(db, a, me)),
           signups: active(db).filter((s) => ids.has(s.activity_id)).sort((a, b) => a.created_at.localeCompare(b.created_at))
             .map((s) => ({ activity_id: s.activity_id, nickname: nickOf(db, s.member_id).nickname, option: s.option })),
@@ -331,6 +375,7 @@
         const a = cleanActivity({ ...(body.activity || {}), category: 'member' });
         a.booking_url = null;
         if (a.event_date < todayTw()) throw new ApiError(400, 'date_passed');
+        assertNoDuplicate(db, a.title, [a], body.id);
         let notify = true;
         if (body.id) {
           const old = db.activities.find((x) => x.id === body.id);
@@ -396,15 +441,21 @@
         if (body.id) {
           const old = db.activities.find((x) => x.id === body.id);
           if (!old) throw new ApiError(404, 'not_found');
+          if (a.event_date !== old.event_date && a.event_date < todayTw()) throw new ApiError(400, 'date_passed');
+          assertNoDuplicate(db, a.title, [a], old.id);
           const oldImgs = old.images || [];
           Object.assign(old, a);
           cleanupImages(db, oldImgs.filter((p) => !a.images.includes(p)));
           maybeNotifyReached(db, old);
           result = { ok: true, created: 0 };
         } else {
-          const dates = [...new Set([a.event_date, ...(Array.isArray(body.dates) ? body.dates.map(String) : [])])].slice(0, 20);
-          dates.forEach((d) => db.activities.push({ ...a, event_date: d, id: uid('a'), status: 'open', created_by: me.id, review_note: null, reached_notified_at: null, created_at: new Date().toISOString() }));
-          result = { ok: true, created: dates.length };
+          // 第一場＋「＋加一個日期」的其他場（每場各自的日期、開始、結束時間）
+          const extra = (Array.isArray(body.dates) ? body.dates : []).slice(0, 19).map((x) => cleanSession(x?.date, x?.start_time, x?.end_time));
+          const sessions = [{ event_date: a.event_date, start_time: a.start_time, end_time: a.end_time, time_text: a.time_text }, ...extra];
+          if (sessions.some((x) => x.event_date < todayTw())) throw new ApiError(400, 'date_passed');
+          assertNoDuplicate(db, a.title, sessions);
+          sessions.forEach((x) => db.activities.push({ ...a, ...x, id: uid('a'), status: 'open', created_by: me.id, review_note: null, reached_notified_at: null, created_at: new Date().toISOString() }));
+          result = { ok: true, created: sessions.length };
         }
         changed = true;
         break;
@@ -468,7 +519,7 @@
             promoted.promoted_at = new Date().toISOString();
             const reached = before.length - 1 >= a.threshold;
             const pm = nickOf(db, promoted.member_id), rm = nickOf(db, s.member_id);
-            pushLine(db, [promoted.member_id], `🎉【候補遞補成功】${a.title}\n${when(a)}\n有人取消，你從候補遞補為正取！\n` + (reached ? `${payText(a)}\n\n活動頁：${evLink(a.id)}` : `成團後會再通知你付款。\n活動頁：${evLink(a.id)}`));
+            pushLine(db, [promoted.member_id], `🎉【候補遞補成功】${a.title}\n${when(a)}\n有人取消，你從候補遞補為正取！\n` + (reached ? `${payText(a, promoted.option)}\n\n活動頁：${evLink(a.id)}` : `成團後會再通知你付款。\n活動頁：${evLink(a.id)}`));
             pushLine(db, adminIds(db), `🔁【候補遞補】${a.title}\n${when(a)}\n${pm.nickname}${pm.line_name ? `（LINE：${pm.line_name}）` : ''} 從候補遞補為正取（補 ${rm.nickname} 的位置）。\n` + (reached ? '已通知本人付款，收到款項後請到名單勾「已付款」。' : '還沒成團，成團時會一起通知付款。') + `\n${evLink(a.id)}`);
             result = { ok: true, promoted: pm.nickname };
           }
@@ -497,10 +548,17 @@
         requireAdmin(me);
         const count = {};
         active(db).forEach((s) => { count[s.member_id] = (count[s.member_id] || 0) + 1; });
+        // 已參加：活動日期已過、成團、本人是正取、已付款
+        const attended = {};
+        db.activities.filter((a) => a.status === 'open' && a.event_date < todayTw()).forEach((a) => {
+          const main = listOf(db, a.id).slice(0, a.capacity);
+          if (main.length < a.threshold) return;
+          main.filter((s) => s.paid).forEach((s) => { (attended[s.member_id] ||= []).push(a.event_date); });
+        });
         result = {
           members: [...db.members].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((m) => ({
             id: m.id, nickname: m.nickname, line_name: m.line_name, status: m.status, is_admin: m.is_admin,
-            created_at: m.created_at, active_signups: count[m.id] || 0,
+            created_at: m.created_at, active_signups: count[m.id] || 0, attended: (attended[m.id] || []).sort(),
           })),
         };
         break;
